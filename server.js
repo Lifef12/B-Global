@@ -85,10 +85,10 @@ const WELCOME_IMG = process.env.WELCOME_IMG !== undefined
     ? process.env.WELCOME_IMG
     : 'https://i.ibb.co/KpB6QLQF/baby-doge-mining-animation.gif';
 
-const WELCOME_TEXT = 'Hello, welcome to <b>BabyDoge TapFi</b>! 🐶 Get ready for an exciting earning experience!\n\n' +
+const WELCOME_TEXT = 'Hello, welcome to <b>$Baby Doge Global 🌎</b>! 🐶 Get ready for an exciting earning experience!\n\n' +
     'Join us, tap the coin, complete daily challenges, and invite your friends to earn BabyDoge rewards! ' +
     'Build your team and boost your daily earnings!\n\n' +
-    '🔥 <b>Let\'s earn with BabyDoge TapFi!</b>';
+    '🔥 <b>Let\'s earn with $Baby Doge Global 🌎!</b>';
 
 // ---------- DATABASE (server band nahi hota, DB connect na ho to retry karta hai) ----------
 async function connectDB() {
@@ -344,17 +344,19 @@ async function checkVerifyChannels(userId) {
 }
 
 // user verified ho + abhi bhi required channels mein ho. Fail par error string, pass par null.
-const ONE_TIME_CHANNEL_CHECK = true;   // false = har action par dobara check
+const ONE_TIME_CHANNEL_CHECK = false;  // false = channel chhodne wala user bhi block (10 min cache, Telegram error par block nahi)
 async function telegramGuard(user) {
     if (!user.isVerified) return 'Please verify channels first.';
     if (ONE_TIME_CHANNEL_CHECK) return null;   // channel sirf ek dafa /api/verify par check hota hai
+    if (Date.now() - (guardAt.get(user.id) || 0) < 10 * 60 * 1000) return null;   // 10 min cache: bar bar Telegram call nahi
     const c = await checkVerifyChannels(user.id);
-    if (c.error) return 'Could not verify right now, please try again shortly';
+    if (c.error) return null;   // Telegram hiccup par user ko block nahi karna (sirf pakka 'not member' par block)
     if (!c.ok) {
         await User.updateOne({ id: user.id }, { isVerified: false });
         guardAt.delete(user.id);
         return 'Must join all channels and tap Check again.';
     }
+    guardAt.set(user.id, Date.now());
     return null;
 }
 
@@ -1125,7 +1127,7 @@ app.post('/api/webhook', async (req, res) => {
                 // Image/GIF + welcome text + buttons
                 await sendWelcome(chatId, { inline_keyboard: kb });
             } else if (text === '/admin' && chatId === ADMIN_ID) {
-                await sendMsg(chatId, '👑 <b>BabyDoge TapFi Admin</b>',
+                await sendMsg(chatId, '👑 <b>$Baby Doge Global 🌎 Admin</b>',
                     PUBLIC_URL ? { inline_keyboard: [[{ text: '🔐 Admin Login Panel', url: `${PUBLIC_URL}/admin/login` }]] } : undefined);
             }
 
@@ -1223,7 +1225,7 @@ function checkAdmin(req, res, next) {
 app.get('/admin/login', (req, res) => {
     res.send(`<!DOCTYPE html><html><head><title>Admin Login</title><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>*{box-sizing:border-box;font-family:'Segoe UI',sans-serif}body{background:#05080f;color:#fff;display:flex;justify-content:center;align-items:center;height:100vh;margin:0}.c{background:#0c121d;border:1px solid #1d2a40;padding:30px;border-radius:16px;width:90%;max-width:360px;text-align:center}h2{color:#19f5a5}input{width:100%;padding:12px;margin-bottom:12px;background:#05080f;border:1px solid #2a3a55;color:#fff;border-radius:8px}button{width:100%;padding:12px;background:#19f5a5;color:#031410;font-weight:bold;border:none;border-radius:8px;cursor:pointer}</style></head>
-<body><div class="c"><h2>🔐 BabyDoge TapFi Admin</h2><form action="/admin/login" method="POST"><input name="username" placeholder="Username" required><input type="password" name="password" placeholder="Password" required>${TOTP_ON ? '<input name="code" placeholder="2FA Code (6 digits)" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>' : ''}<button>Login</button></form></div></body></html>`);
+<body><div class="c"><h2>🔐 $Baby Doge Global 🌎 Admin</h2><form action="/admin/login" method="POST"><input name="username" placeholder="Username" required><input type="password" name="password" placeholder="Password" required>${TOTP_ON ? '<input name="code" placeholder="2FA Code (6 digits)" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>' : ''}<button>Login</button></form></div></body></html>`);
 });
 
 app.post('/admin/login', (req, res) => {
@@ -1249,7 +1251,7 @@ app.post('/admin/login', (req, res) => {
 });
 
 app.get('/admin/2fa-setup', checkAdmin, (req, res) => {
-    const label = encodeURIComponent('BabyDoge TapFi Admin');
+    const label = encodeURIComponent('$Baby Doge Global 🌎 Admin');
     const uri = `otpauth://totp/${label}?secret=${setupSecret}&issuer=${label}&digits=6&period=30`;
     const body = TOTP_ON
         ? `<h2>✅ 2FA is ON</h2><p>Login par ab password ke saath authenticator ka 6-digit code lagta hai.</p>`
@@ -1342,7 +1344,7 @@ app.get('/admin/dashboard', checkAdmin, wrap(async (req, res) => {
 
     const payInfo = 'Withdrawals: <b>Manual</b> (pehle payment bhejo, phir Approve dabao)';
 
-    res.send(`<!DOCTYPE html><html><head><title>BabyDoge TapFi Admin</title><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    res.send(`<!DOCTYPE html><html><head><title>$Baby Doge Global 🌎 Admin</title><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>*{box-sizing:border-box;font-family:'Segoe UI',sans-serif}body{background:#05080f;color:#f3f4f6;margin:0;padding:16px}h1{color:#19f5a5;font-size:22px;margin:0}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
 .lo{background:#ef4444;color:#fff;padding:6px 12px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:bold}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
 .st{background:#0c121d;border:1px solid #1d2a40;border-radius:12px;padding:14px}.st small{color:#7e8ba3;font-size:11px;text-transform:uppercase}.st div{font-size:19px;font-weight:bold;color:#19f5a5;margin-top:6px}
@@ -1350,7 +1352,7 @@ app.get('/admin/dashboard', checkAdmin, wrap(async (req, res) => {
 input,textarea{background:#05080f;border:1px solid #2a3a55;color:#fff;padding:10px;border-radius:8px;width:100%;font-size:14px}.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.row input{flex:1;min-width:120px}
 .b{background:#19f5a5;color:#031410;border:none;font-weight:bold;padding:9px 14px;border-radius:8px;cursor:pointer}.b.g{background:#22c55e;color:#fff}.b.r{background:#ef4444;color:#fff}
 table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:left;border-bottom:1px solid #1d2a40;font-size:12px;word-break:break-all}th{color:#7e8ba3}.box{background:#05080f;padding:12px;border-radius:8px;border:1px solid #1d2a40;margin-top:10px;font-size:13px;line-height:1.8}</style></head><body>
-<div class="top"><h1>👑 BabyDoge TapFi Admin</h1><span><a class="lo" style="background:#19f5a5;color:#031410;margin-right:6px" href="/admin/contest">🏆 Weekly Contest</a><a class="lo" href="/admin/logout">Logout</a></span></div>
+<div class="top"><h1>👑 $Baby Doge Global 🌎 Admin</h1><span><a class="lo" style="background:#19f5a5;color:#031410;margin-right:6px" href="/admin/contest">🏆 Weekly Contest</a><a class="lo" href="/admin/logout">Logout</a></span></div>
 <p style="font-size:12px;margin-bottom:6px">${TOTP_ON ? '🔒 2FA: <b>ON</b>' : '⚠️ 2FA: <b style="color:#f59e0b">OFF</b> - <a href="/admin/2fa-setup" style="color:#19f5a5">Enable now</a>'}</p>
 <p style="font-size:12px;color:#7e8ba3;margin-bottom:6px;word-break:break-all">${payInfo}</p>
 <p style="font-size:12px;color:#7e8ba3;margin-bottom:12px;word-break:break-all">Webhook: <code>${esc(wh.url || 'NOT SET')}</code> | Pending: ${esc(wh.pending_update_count || 0)}${wh.last_error_message ? ' | <span style="color:#ef4444">Last error: ' + esc(wh.last_error_message) + '</span>' : ''} | Server: ${esc(PUBLIC_URL || 'PUBLIC_URL not set')}</p>
