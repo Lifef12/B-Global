@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<!-- SECURITY: sirf zaroori hosts allowed. Agar API_BASE (server URL) badlo to connect-src me bhi wahi URL daalna -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://cdnjs.cloudflare.com https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src https://b-global.onrender.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>$Baby Doge Global 🌎</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -11,8 +14,9 @@
 :root{--bg:#070516;--ink:#f4f1ff;--mu:#9a93c4;--gold:#ffc83d;--or:#ff7a1a;--cy:#3de1ff;--pk:#ff4fa3;--vi:#8a5bff;--gr:#31e0a1;--bad:#ff5c7a;--ln:rgba(255,255,255,.13)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
-body{font-family:'Outfit',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100dvh;display:flex;justify-content:center;font-size:15px;font-variant-numeric:tabular-nums;overflow-x:hidden}
+body{font-family:'Outfit',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100dvh;display:flex;justify-content:center;font-size:15px;font-variant-numeric:tabular-nums;overflow-x:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 input,button{font-family:inherit;color:var(--ink)}
+input{user-select:text;-webkit-user-select:text}
 a{color:inherit;text-decoration:none}
 @media (prefers-reduced-motion:reduce){.coin,.core{animation:none}}
 
@@ -495,8 +499,8 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
     <div class="v-count" id="v-count">0 / 3 joined</div>
     <div class="v-bar"><i id="v-fill"></i></div>
     <div class="v-list" id="v-list"></div>
-    <button class="v-go" id="verify-btn" onclick="checkVerification(true)"><i class="fa-solid fa-circle-check"></i> Verify &amp; Continue</button>
-    <div class="v-status">Join each channel, a green tick will appear automatically</div>
+    <button class="v-go" id="verify-btn"><i class="fa-solid fa-circle-check"></i> Verify &amp; Continue</button>
+    <div class="v-status">Tap Join on every channel, then come back here and tap Verify &amp; Continue</div>
   </div>
 </div>
 
@@ -648,7 +652,7 @@ const BDI = '<img class="lg" src="' + LOGO + '" alt="">';   // inline logo (amou
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
 
-const API_BASE = 'https://b-global.onrender.com';
+const API_BASE = 'https://b-global.onrender.com';   // CSP connect-src me bhi yahi URL hai
 const BOT_USERNAME = 'BabyDogeGlobalTg_Bot';
 const MIN_WITHDRAW = 60000000;
 const MIN_REFS = 4;
@@ -669,8 +673,11 @@ const withTimeout = (p, ms, fb) => Promise.race([p, new Promise(r => setTimeout(
 const fmt = n => Math.floor(Number(n) || 0).toLocaleString('en-US');
 const fmtP = n => String(Math.floor(Number(n) || 0));
 const short = n => { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6) + 'M' : fmt(n); };
-const hx = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const hx = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const TASK_BTN = { tg2: 'task-tg2-btn', yt1: 'task-yt1-btn', yt2: 'task-yt2-btn' };
+
+/* ===== SECURITY: scripted / fake clicks band (sirf asli user ka touch chalega) ===== */
+document.addEventListener('click', e => { if (e.isTrusted === false) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 
 /* ===== PROFESSIONAL LOADER (progress + status) ===== */
 let ldT = null, ldP = 0, ldT0 = Date.now();
@@ -697,6 +704,7 @@ async function ldFinish() {
 
 const TAP_TARGET = 30, ROUNDS_PER_DAY = 10, ROUND_REWARD = 100000;
 const TAP_REWARD = ROUND_REWARD / TAP_TARGET, FLUSH_EVERY = 10;
+const MAX_TPS = 14;
 
 let S = null, timeOffset = 0, verifying = false, busy = false, BLOCKED = false;
 const taskState = {};
@@ -776,7 +784,7 @@ async function api(path, body, retries = 0) {
         const timer = setTimeout(() => ctrl.abort(), 20000);
         try {
             const r = await fetch(API_BASE + path, {
-                method: 'POST',
+                method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
                 headers: { 'Content-Type': 'application/json', 'x-init-data': initData, 'x-device-id': DEVICE.id, 'x-device-fp': DEVICE.fp, 'x-device-fp2': DEVICE.fp2, 'x-ts': String(Date.now()), 'x-nonce': nonce() },
                 body: JSON.stringify(body || {}), signal: ctrl.signal });
             const text = await r.text();
@@ -786,7 +794,8 @@ async function api(path, body, retries = 0) {
                 if (attempt < retries) { await sleep(1500); continue; }
                 return { ok: false, error: (r.status === 404 || r.status >= 500) ? 'Server is starting, please try again in a minute' : 'Server is busy (' + r.status + '), please try again shortly' };
             }
-            if (data && data.code === 'MULTI_ACCOUNT') { showLock('Multiple account detected', 'This phone is already linked to another account. Only one account per device is allowed.', 'MULTIPLE ACCOUNT'); return data; }
+            if (!data || typeof data !== 'object') data = { ok: false, error: 'Invalid server response' };
+            if (data.code === 'MULTI_ACCOUNT') { showLock('Multiple account detected', 'This phone is already linked to another account. Only one account per device is allowed.', 'MULTIPLE ACCOUNT'); return data; }
             if ((r.status === 500 || r.status === 503) && attempt < retries) { await sleep(1500); continue; }
             if (!r.ok && !data.error) data.error = 'Server error (' + r.status + ')';
             return data;
@@ -836,34 +845,33 @@ function showToast(m) {
 function openLink(url) {
     try { if (tg && tg.openTelegramLink && url.indexOf('https://t.me/') === 0) { tg.openTelegramLink(url); return; } } catch (e) {}
     try { if (tg && tg.openLink) { tg.openLink(url); return; } } catch (e) {}
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
 }
 function openChannel(e, el) { e.preventDefault(); openLink(el.getAttribute('href')); return false; }
 
 /* =====================================================
-   JOIN CHANNELS (verification screen)
-   - Telegram channels: server asli membership check karta hai. User join karte hi
-     apne aap green tick (Done) aa jata hai. Join na kare to wahi 'Join' rehta hai.
-   - YouTube: Telegram se verify nahi ho sakta, isliye link kholne ke baad ~8 sec me Done.
-   key = server ke channel name ka hissa (server 'Official Updates Channel' /
-         'Official Payouts Channel' bhejta hai)
+   JOIN CHANNELS (verification screen)  --  STRICT FLOW
+   1) User har channel par "Join" dabata hai (link khulta hai).
+   2) Wapas aakar "Verify & Continue" dabata hai.
+   3) Tabhi server asli membership check karta hai.
+   - Screen khulne par ya app me wapas aane par KUCH BHI auto-verify / auto-tick nahi hota.
+   - Pehle se koi "Done" save nahi hota (localStorage me nahi).
+   - Telegram channels: server asli check karta hai. Kisi channel ka naam pehchaan me na aaye
+     to us par tick nahi lagta (conservative).
+   - YouTube: Telegram se verify nahi ho sakta, isliye Subscribe dabane ke baad kam az kam
+     10 second ruk kar Verify dabana zaroori hai.
    ===================================================== */
+const YT_MIN_MS = 10000;
 const VCH = [
-    { id: 'c1', name: 'Official Channel', url: 'https://t.me/updatechanneluta', key: 'updates', icon: 'fa-solid fa-bullhorn', yt: false, req: 'Join required', wait: 'Waiting for you to join...', ok: 'Joined', btn: 'Join' },
-    { id: 'yt', name: 'YouTube Channel', url: 'https://youtube.com/@cryptotech2.1?si=FElubjfxP-rTFfTs', key: '', icon: 'fa-brands fa-youtube', yt: true, req: 'Subscribe required', wait: 'Verifying...', ok: 'Subscribed', btn: 'Subscribe' },
-    { id: 'c3', name: 'Payments Channel', url: 'https://t.me/freeappsairdrops', key: 'payouts', icon: 'fa-solid fa-bullhorn', yt: false, req: 'Join required', wait: 'Waiting for you to join...', ok: 'Joined', btn: 'Join' }
+    { id: 'c1', name: 'Official Channel', url: 'https://t.me/updatechanneluta', keys: ['updates', 'updatechannel', 'channel 1', 'c1'], icon: 'fa-solid fa-bullhorn', yt: false, req: 'Join required', opened: 'Opened ✓ Now come back & tap Verify', ok: 'Joined', btn: 'Join' },
+    { id: 'yt', name: 'YouTube Channel', url: 'https://youtube.com/@cryptotech2.1?si=FElubjfxP-rTFfTs', keys: [], icon: 'fa-brands fa-youtube', yt: true, req: 'Subscribe required', opened: 'Opened ✓ Subscribe, then come back & tap Verify', ok: 'Subscribed', btn: 'Subscribe' },
+    { id: 'c3', name: 'Payments Channel', url: 'https://t.me/freeappsairdrops', keys: ['payouts', 'payments', 'channel 3', 'c3'], icon: 'fa-solid fa-bullhorn', yt: false, req: 'Join required', opened: 'Opened ✓ Now come back & tap Verify', ok: 'Joined', btn: 'Join' }
 ];
-const vSt = {}; VCH.forEach(c => { vSt[c.id] = { tapped: false, joined: false, at: 0 }; });
-let vTimer = null, vTickN = 0, vReady = null, vLast = 0, vSig = '';
 const VERIFY_LABEL = '<i class="fa-solid fa-circle-check"></i> Verify &amp; Continue';
+let vSt = {}, vSig = '', vLastClick = 0;
+function vReset() { vSt = {}; VCH.forEach(c => { vSt[c.id] = { tapped: false, joined: false, at: 0 }; }); vSig = ''; }
+vReset();
 
-function vYtDone() {
-    vSt.yt.joined = true;
-    try { localStorage.setItem('ax_yt_' + userId, '1'); } catch (e) {}
-}
-function vRestoreYt() {
-    try { if (localStorage.getItem('ax_yt_' + userId)) vSt.yt.joined = true; } catch (e) {}
-}
 function renderVerify() {
     const sig = VCH.map(c => (vSt[c.id].joined ? 'J' : vSt[c.id].tapped ? 'T' : 'N')).join('');
     if (sig === vSig) return;     // kuch badla nahi: dobara draw nahi (animation na ruke)
@@ -873,78 +881,84 @@ function renderVerify() {
     $id('v-fill').style.width = (n / VCH.length * 100) + '%';
     $id('v-list').innerHTML = VCH.map(c => {
         const s = vSt[c.id], j = s.joined, w = !j && s.tapped;
-        const small = j ? c.ok : (w ? c.wait : c.req);
+        const small = j ? c.ok : (w ? c.opened : c.req);
         const cls = j ? 'ok' : (w ? 'wt' : 'req');
-        let btn;
-        if (j) btn = '<span class="vc-btn done"><i class="fa-solid fa-circle-check"></i> Done</span>';
-        else if (w && c.yt) btn = '<span class="vc-btn wait"><i class="fa-solid fa-circle-notch fa-spin"></i> Checking</span>';
-        else btn = '<button class="vc-btn join" onclick="vJoin(\'' + c.id + '\')"><i class="fa-solid fa-link"></i> ' + c.btn + '</button>';
+        const btn = j
+            ? '<span class="vc-btn done"><i class="fa-solid fa-circle-check"></i> Done</span>'
+            : '<button class="vc-btn join" data-j="' + c.id + '"><i class="fa-solid fa-link"></i> ' + (w ? 'Open again' : c.btn) + '</button>';
         return '<div class="vc' + (j ? ' done' : '') + '"><div class="vc-ic' + (c.yt ? ' yt' : '') + '"><i class="' + c.icon + '"></i></div>' +
             '<div class="vc-m"><b>' + c.name + '</b><small class="' + cls + '">' + small + '</small></div>' + btn + '</div>';
     }).join('');
 }
+// Join button: sirf asli touch se (delegated)
+$id('v-list').addEventListener('click', e => {
+    if (e.isTrusted === false) return;
+    const b = e.target.closest('[data-j]'); if (!b) return;
+    vJoin(b.getAttribute('data-j'));
+});
 function vJoin(id) {
     const c = VCH.find(x => x.id === id); if (!c) return;
-    const s = vSt[id]; s.tapped = true; s.at = Date.now();
+    const s = vSt[id]; if (s.joined) return;
+    if (!s.tapped) { s.tapped = true; s.at = Date.now(); }   // pehli baar kholne ka time (YouTube gating)
     openLink(c.url);
-    renderVerify(); vStartPoll();
-}
-// server ne jo channels 'missing' bataye, unhe pending rakho; baqi sab ko Done
-function vApplyMissing(missing) {
-    const names = missing.map(m => String((m && (m.name || m.id)) || m).toLowerCase());
-    const hit = VCH.filter(c => !c.yt && names.some(n => n.indexOf(c.key) > -1));
-    VCH.forEach(c => { if (!c.yt) vSt[c.id].joined = hit.length ? hit.indexOf(c) < 0 : false; });
     renderVerify();
 }
-function vMaybeFinish() {
-    if (!vReady) return;
-    if (VCH.some(c => !vSt[c.id].joined)) return;
-    const r = vReady; vReady = null; stopVAuto();
-    setState(r.data); hideVerify(); switchTab('home'); markSeen();
-    showToast(r.joinBonus ? 'Verified! Joining bonus +' + rwShort('join', 500000) + ' {BD} added' : 'Verification successful!');
+// server ke 'missing' me se wo channel ids jo pakke se missing hain. Naam pehchaan me na aaye to dono Telegram channels missing maane jate hain.
+function vMissingIds(missing) {
+    const ids = new Set(); let unknown = false;
+    (missing || []).forEach(m => {
+        const raw = String((m && (m.id || m.name || m.key)) || m).toLowerCase();
+        const hit = VCH.filter(c => !c.yt && (raw === c.id || c.keys.some(k => raw.indexOf(k) > -1)));
+        if (hit.length) hit.forEach(c => ids.add(c.id)); else unknown = true;
+    });
+    if (unknown) VCH.forEach(c => { if (!c.yt) ids.add(c.id); });
+    return ids;
 }
-async function vCheck(manual) {
+$id('verify-btn').addEventListener('click', e => { if (e.isTrusted === false) return; checkVerification(); });
+async function checkVerification() {
     if (verifying) return;
+    const now = Date.now();
+    if (now - vLastClick < 1500) return;      // spam / double-tap roko
+    vLastClick = now;
+    // 1) har channel par pehle Join dabana zaroori
+    const un = VCH.filter(c => !vSt[c.id].tapped);
+    if (un.length) { showToast('First tap ' + (un[0].yt ? 'Subscribe' : 'Join') + ' on: ' + un.map(c => c.name).join(', ')); return; }
+    // 2) YouTube: kholne ke baad kam az kam 10 sec
+    const left = YT_MIN_MS - (now - vSt.yt.at);
+    if (left > 0) { showToast('Finish subscribing on YouTube, then tap Verify (' + Math.ceil(left / 1000) + 's)'); return; }
+    // 3) ab server asli membership check karega
     verifying = true;
-    const btn = $id('verify-btn');
-    if (manual) { btn.innerText = 'Checking...'; btn.disabled = true; }
-    const r = await api('/api/verify', null, manual ? 2 : 0);
-    verifying = false;
-    if (manual) { btn.innerHTML = VERIFY_LABEL; btn.disabled = false; }
-    if (manual && vSt.yt.tapped && !vSt.yt.joined) vYtDone();
+    const btn = $id('verify-btn'); btn.innerText = 'Checking...'; btn.disabled = true;
+    const r = await api('/api/verify', null, 2);
+    verifying = false; btn.innerHTML = VERIFY_LABEL; btn.disabled = false;
     if (r.ok) {
-        VCH.forEach(c => { if (!c.yt) vSt[c.id].joined = true; });
-        vReady = r; renderVerify();
-        if (!vSt.yt.joined) { if (manual) showToast('Almost done! Tap Subscribe on the YouTube channel.'); return; }
-        vMaybeFinish();
+        VCH.forEach(c => { vSt[c.id].joined = true; });
+        renderVerify();
+        await sleep(700);
+        setState(r.data); hideVerify(); switchTab('home'); markSeen();
+        showToast(r.joinBonus ? 'Verified! Joining bonus +' + rwShort('join', 500000) + ' {BD} added' : 'Verification successful!');
         return;
     }
     if (r.missing && r.missing.length) {
-        vApplyMissing(r.missing);
-        if (manual) showToast('Please join: ' + r.missing.join(', '));
+        const miss = vMissingIds(r.missing);
+        VCH.forEach(c => {
+            if (c.yt) { vSt.yt.joined = true; return; }
+            if (miss.has(c.id)) { vSt[c.id].joined = false; vSt[c.id].tapped = false; }   // dobara Join dabana padega
+            else vSt[c.id].joined = vSt[c.id].tapped;
+        });
+        renderVerify();
+        showToast('Please join: ' + VCH.filter(c => miss.has(c.id)).map(c => c.name).join(', ') + ', then tap Verify again');
         return;
     }
-    if (manual) showToast(r.error || 'Verification failed');
+    showToast(r.error || 'Verification failed');
 }
-function checkVerification(manual) { return vCheck(manual !== false); }
-function vOnReturn() { if ($id('verification-screen').style.display === 'flex') vCheck(false); }
-async function vTick() {
-    if ($id('verification-screen').style.display === 'none') { stopVAuto(); return; }
-    const y = vSt.yt;
-    if (y.tapped && !y.joined && Date.now() - y.at >= 8000) { vYtDone(); renderVerify(); vMaybeFinish(); }
-    vTickN++;
-    const pendingTg = VCH.some(c => !c.yt && vSt[c.id].tapped && !vSt[c.id].joined);
-    if (pendingTg && vTickN % 3 === 0) vCheck(false);
-}
-function vStartPoll() { if (!vTimer) { vTickN = 0; vTimer = setInterval(vTick, 1000); } }
-function stopVAuto() { if (vTimer) { clearInterval(vTimer); vTimer = null; } }
 function showVerify() {
-    $id('verification-screen').style.display = 'flex';
-    vRestoreYt(); renderVerify();
-    if (Date.now() - vLast > 3000) { vLast = Date.now(); vCheck(false); }   // pehle se joined channels par tick
-    vStartPoll();
+    const el = $id('verification-screen');
+    if (el.style.display !== 'flex') vReset();     // nayi baar khule to sab kuch zero se (koi purana tick nahi)
+    el.style.display = 'flex';
+    renderVerify();
 }
-function hideVerify() { $id('verification-screen').style.display = 'none'; stopVAuto(); }
+function hideVerify() { $id('verification-screen').style.display = 'none'; }
 
 /* ===== STARTUP ANIMATION ===== */
 function runIntro(apiPromise) {
@@ -1130,6 +1144,7 @@ function renderReferrals() {
 
 /* ===== TAP SYSTEM ===== */
 let pending = 0, inflight = 0, tapBusy = false, flushT = null;
+let tapTimes = [], strikes = 0, tapLockUntil = 0;
 const srvNow = () => Date.now() + timeOffset;
 function tapInfo() {
     const t = (S && S.tap) || {};
@@ -1155,14 +1170,34 @@ function tapFx(e, amt) {
 let tapRaf = 0;
 function scheduleTapRender() { if (tapRaf) return; tapRaf = requestAnimationFrame(() => { tapRaf = 0; showBalance(); renderTap(); }); }
 
+// Auto-clicker / bot ko roko
+function flagBot() {
+    strikes++; tapTimes = [];
+    tapLockUntil = Date.now() + 30000 * Math.min(strikes, 10);
+    showToast('Suspicious tapping detected. Taps paused.');
+}
+
 function onCoinTap(e) {
     if (e && e.preventDefault) e.preventDefault();
     if (!S || !S.isVerified) { showVerify(); return; }
+    if (e && e.isTrusted === false) { flagBot(); return; }
+    if (Date.now() < tapLockUntil) { showToast('Taps paused. Try again in ' + Math.ceil((tapLockUntil - Date.now()) / 1000) + 's'); return; }
     const t = tapInfo();
     if (t.done >= t.max) { showToast('Daily limit reached. Come back tomorrow!'); return; }
     const left = t.next - srvNow();
     if (left > 0) { showToast('Next line in ' + fmtLeft(left)); return; }
     if (lineTotal(t) >= t.target) return;
+
+    const nowp = performance.now();
+    tapTimes.push(nowp); if (tapTimes.length > 30) tapTimes.shift();
+    if (tapTimes.filter(x => nowp - x < 1000).length > MAX_TPS) { tapTimes.pop(); showToast('Too fast! Please tap slower.'); return; }
+    if (tapTimes.length >= 20) {
+        const iv = []; for (let i = 1; i < tapTimes.length; i++) iv.push(tapTimes[i] - tapTimes[i - 1]);
+        const m = iv.reduce((a, b) => a + b, 0) / iv.length;
+        const sd = Math.sqrt(iv.reduce((a, b) => a + (b - m) * (b - m), 0) / iv.length);
+        if (m < 200 && sd < 4) { flagBot(); return; }
+    }
+
     pending++; tapFx(e, t.per); scheduleTapRender();
     clearTimeout(flushT);
     if (pending >= FLUSH_EVERY || lineTotal(t) >= t.target) flushTaps(); else flushT = setTimeout(flushTaps, 800);
@@ -1182,8 +1217,8 @@ async function flushTaps() {
     if (tapInfo().done > d0) showToast('Line completed! +' + fmtP(rwVal('line', ROUND_REWARD)) + ' {BD} earned');
     if (pending > 0) { const t = tapInfo(); if (pending >= FLUSH_EVERY || lineTotal(t) >= t.target) flushTaps(); else flushT = setTimeout(flushTaps, 800); }
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) flushTaps(); else { refreshMe(true); vOnReturn(); } });
-try { if (tg && tg.onEvent) tg.onEvent('activated', vOnReturn); } catch (e) {}
+// App wapas khule to sirf data refresh hota hai (verification kabhi auto nahi hoti)
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushTaps(); else refreshMe(true); });
 
 function renderTap() {
     if (!S) return;
@@ -1292,6 +1327,8 @@ async function requestWithdraw() {
     if (!S || !S.isVerified) { showVerify(); return; }
     const mr = minRefs(), rc = refCount();
     if (rc < mr) { showToast('You need at least ' + mr + ' verified referrals to withdraw. You have ' + rc + '.'); return; }
+    const ma = (S.rules && Number(S.rules.minAds)) || 0, aw = adWatched();
+    if (ma > 0 && aw < ma) { showToast('Watch at least ' + ma + ' ads before withdraw. You watched ' + aw + '.'); return; }
     const addr = getAddr();
     if (addr === 'INVALID') { showToast('Invalid address. It must start with 0x and be 42 characters.'); return; }
     if (!addr) { showToast('Paste your wallet address.'); return; }
@@ -1323,9 +1360,15 @@ async function refreshMe(fresh) {
     const r = await api('/api/me', { fresh: !!fresh }); if (r.ok) { setState(r.data); if (!r.data.isVerified) { showVerify(); showToast('Please rejoin all channels and verify again.'); } }
 }
 setInterval(() => { if (!BLOCKED) refreshMe(); }, 60000);
-/* basic hardening */
-document.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ===== BASIC HARDENING (deterrents; asli security server par hai) ===== */
+const inField = e => e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
+document.addEventListener('contextmenu', e => { if (!inField(e)) e.preventDefault(); });
 document.addEventListener('dragstart', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+    const k = (e.key || '').toLowerCase();
+    if (e.key === 'F12' || (e.ctrlKey && (k === 'u' || k === 's')) || (e.ctrlKey && e.shiftKey && 'ijc'.indexOf(k) > -1)) e.preventDefault();
+});
 
 /* ===== WATCH ADS (15s timer -> Claim) ===== */
 let adBusy = false, adBusyLabel = '', adTok = null, adTokAt = 0, adIdx = -1, adCount = 0;
