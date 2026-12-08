@@ -1,0 +1,17 @@
+{
+  "name": "babydoge-global-bot",
+  "version": "1.0.0",
+  "description": "BabyDoge TapFi Global - Telegram Mini App backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.18.2",
+    "mongoose": "^7.5.0"
+  },
+  "engines": {
+    "node": "20.x"
+  }
+}
