@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>$BabyDoge TapFi</title>
+<title>$Baby Doge Global 🌎</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800;900&display=swap">
@@ -420,7 +420,7 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
 <div id="splash-screen" style="display:none">
   <div class="sp-wrap">
     <div class="sp-coin"><div class="sp-ring r1"></div><div class="sp-ring r2"></div><img data-logo alt="$BabyDoge" referrerpolicy="no-referrer"></div>
-    <h1><img class="lg lg-b" data-logo alt=""> TapFi</h1>
+    <h1><img class="lg lg-b" data-logo alt=""> Baby Doge Global 🌎</h1>
     <h2>WELCOME</h2>
     <p>Please wait while we get everything ready.</p>
     <div class="sp-card gl">
@@ -433,7 +433,7 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
   </div>
 </div>
 
-<div id="ax-loader"><div class="ax-spin"></div><p>Loading TapFi...</p></div>
+<div id="ax-loader"><div class="ax-spin"></div><p>Loading $Baby Doge Global 🌎...</p></div>
 
 <div id="blocked-screen">
   <div class="bk-box gl">
@@ -448,18 +448,18 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
   <div class="vwrap">
     <div class="v-hero"><i class="fa-solid fa-bullhorn"></i></div>
     <h3 class="v-title">Join Our Channels</h3>
-    <p class="v-sub">Join every channel below to unlock <img class="lg" data-logo alt=""> TapFi 🚀</p>
+    <p class="v-sub">Join every channel below to unlock <img class="lg" data-logo alt=""> Baby Doge Global 🚀</p>
     <div class="v-count" id="v-count">0 / 3 joined</div>
     <div class="v-bar"><i id="v-fill"></i></div>
     <div class="v-list" id="v-list"></div>
     <button class="v-go" id="verify-btn" onclick="checkVerification(true)"><i class="fa-solid fa-circle-check"></i> Verify &amp; Continue</button>
-    <div class="v-status">Checking automatically...</div>
+    <div class="v-status">Join all channels, then tap Verify &amp; Continue</div>
   </div>
 </div>
 
 <div class="app">
   <header class="top">
-    <div class="brand"><img data-logo alt="$BabyDoge"><b>TapFi</b></div>
+    <div class="brand"><img data-logo alt="$BabyDoge"><b>Global 🌎</b></div>
     <div class="me"><div class="av" id="user-av">U</div><div><small id="user-id-text">ID: -</small><b id="user-display-name">Free User</b></div></div>
   </header>
 
@@ -801,9 +801,8 @@ function renderVerify() {
 }
 function vJoin(id) {
     const c = VCH.find(x => x.id === id); if (!c) return;
-    vSt[id].tapped = true; openLink(c.url);
-    if (c.yt) { vSt[id].joined = true; }
-    renderVerify(); setTimeout(() => vCheck(false), 3000);
+    vSt[id].tapped = true; vSt[id].at = Date.now(); openLink(c.url);
+    renderVerify();
 }
 function vApplyMissing(missing) {
     const norm = m => String((m && (m.name || m.id || m.url || m.username || m.channel)) || m).toLowerCase();
@@ -818,7 +817,7 @@ function vApplyMissing(missing) {
 }
 async function vCheck(manual) {
     if (verifying) return;
-    if (!manual && PREVIEW && VCH.some(c => !vSt[c.id].tapped)) return;
+    if (!manual) return;   // sirf button dabane par check (auto check band)
     verifying = true;
     const btn = $id('verify-btn'); if (manual) { btn.innerText = 'Checking...'; btn.disabled = true; }
     const r = await api('/api/verify', null, manual ? 2 : 0);
@@ -829,11 +828,10 @@ async function vCheck(manual) {
         showToast(r.joinBonus ? 'Verified! Joining bonus +' + rwShort('join', 500000) + ' {BD} added' : 'Verification successful!');
         return;
     }
-    if (Array.isArray(r.missing) && r.missing.length) { vApplyMissing(r.missing); if (manual) showToast('Please join all channels, then tap Verify.'); }
-    else if (manual) showToast(r.error || 'Verification failed');
+    showToast(r.missing && r.missing.length ? 'Must join all channels and tap Check again.' : (r.error || 'Verification failed'));
 }
 function checkVerification(manual) { return vCheck(manual !== false); }
-function startVAuto() { stopVAuto(); vTimer = setInterval(() => { if (!document.hidden) vCheck(false); }, 6000); setTimeout(() => { if (!document.hidden) vCheck(false); }, 500); }
+function startVAuto() { stopVAuto(); }   // auto check band: user khud 'Verify' dabata hai
 function stopVAuto() { if (vTimer) { clearInterval(vTimer); vTimer = null; } }
 
 /* ===== STARTUP ANIMATION ===== */
@@ -854,7 +852,7 @@ function runIntro(apiPromise) {
             return { ok: false, blocked: true };
         }
         finish(2, 'No duplicate account found'); setProgress(75);
-        begin(3, 'Launching TapFi...'); setProgress(88, 'Launching'); await sleep(350);
+        begin(3, 'Launching $Baby Doge Global 🌎...'); setProgress(88, 'Launching'); await sleep(350);
         finish(3, 'Bot is online'); setProgress(100, 'Ready ✓'); sp.classList.add('ax-done'); await sleep(250);
         return await apiPromise;
     })();
