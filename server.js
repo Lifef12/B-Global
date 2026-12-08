@@ -7,7 +7,7 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-const BOT_TOKEN = process.env.BOT_TOKEN;
+const BOT_TOKEN = (process.env.BOT_TOKEN || '').trim();
 const ADMIN_ID = String(process.env.ADMIN_ID || '6959332288');
 const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_URI;
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME;
@@ -392,7 +392,12 @@ async function auth(req, res, next) {
         if (!rl('ip:' + req.ip, 600, 60000)) return res.status(429).json({ ok: false, error: 'Too many requests. Please slow down.' });
 
         const u = validateInitData(req.headers['x-init-data']);
-        if (!u || !u.id) return res.status(401).json({ ok: false, error: 'Please open via bot.' });
+        if (!u || !u.id) {
+            const raw = String(req.headers['x-init-data'] || '');
+            const why = !raw ? 'NO_INITDATA' : (!raw.includes('hash=') ? 'NO_HASH' : 'BAD_SIGNATURE_OR_OLD');
+            console.log(`🔒 initData rejected: ${why} | server bot id=${String(BOT_TOKEN).split(':')[0]} | len=${raw.length}`);
+            return res.status(401).json({ ok: false, error: 'Please open via bot. (' + why + ')' });
+        }
         const id = String(u.id);
 
         // Replay protection: fresh timestamp + ek nonce sirf ek baar
