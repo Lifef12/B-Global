@@ -74,13 +74,15 @@ const TG_TASKS = {
 const TG_TASK_IDS = Object.keys(TG_TASKS);
 
 // Payment proof channel: har paid withdraw yahan auto post hota hai.
-const PAYMENT_CHANNEL = '@cryptotech16';
+// IMPORTANT: Bot ko is channel me ADMIN banana zaroori hai.
+const PAYMENT_CHANNEL = '@freeappsairdrops';
 
 // YouTube tasks (Open -> Submit -> Claim)
 const YT_TASKS = ['yt1', 'yt2'];
 
 // Welcome message ke saath dikhne wali image/GIF (DIRECT link hona zaroori hai: i.ibb.co/...)
 // Env me WELCOME_IMG set karke badal sakte ho. Khali ('') likho to sirf text jayega.
+// NOTE: ibb.co/dw3cTD5m ek PAGE link hai. Direct link lene ke liye image par right-click > "Copy image address" karo (i.ibb.co/... wala).
 const WELCOME_IMG = process.env.WELCOME_IMG !== undefined
     ? process.env.WELCOME_IMG
     : 'https://i.ibb.co/m51Xb8Bt/maxresdefault.jpg';
