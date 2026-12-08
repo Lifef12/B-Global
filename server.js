@@ -58,8 +58,9 @@ const BOT_USERNAME = 'BabyDogeGlobalTg_Bot';
 const YT_CLAIM_DELAY = 10 * 1000;
 
 // ---------- CHANNELS ----------
-const CHANNEL_UPDATES = { id: '@updatechanneluta', name: 'Official Updates Channel', url: 'https://t.me/updatechanneluta' };
-const CHANNEL_PAYOUTS = { id: '@freeappsairdrops', name: 'Official Payouts Channel', url: 'https://t.me/freeappsairdrops' };
+// key = frontend (Join Our Channels screen) ki card id: c1 / c3  (YouTube card 'yt' Telegram se verify nahi hota)
+const CHANNEL_UPDATES = { key: 'c1', id: '@updatechanneluta', name: 'Official Updates Channel', url: 'https://t.me/updatechanneluta' };
+const CHANNEL_PAYOUTS = { key: 'c3', id: '@freeappsairdrops', name: 'Official Payouts Channel', url: 'https://t.me/freeappsairdrops' };
 
 // Verification ke liye channels (app khulne par dono join hone zaroori)
 const VERIFY_CHANNELS = [CHANNEL_UPDATES, CHANNEL_PAYOUTS];
@@ -82,7 +83,7 @@ const YT_TASKS = ['yt1', 'yt2'];
 // Env me WELCOME_IMG set karke badal sakte ho. Khali ('') likho to sirf text jayega.
 const WELCOME_IMG = process.env.WELCOME_IMG !== undefined
     ? process.env.WELCOME_IMG
-    : 'https://i.ibb.co/KpB6QLQF/baby-doge-mining-animation.gif';
+    : 'https://i.ibb.co/m51Xb8Bt/maxresdefault.jpg';
 
 const WELCOME_TEXT = 'Hello, welcome to <b>$Baby Doge Global 🌎</b>! 🐶 Get ready for an exciting earning experience!\n\n' +
     'Join us, tap the coin, complete daily challenges, and invite your friends to earn BabyDoge rewards! ' +
@@ -334,12 +335,15 @@ async function isMember(channel, userId) {
     return ['member', 'administrator', 'creator'].includes(s) || (s === 'restricted' && r.result.is_member === true);
 }
 
-// SPEED: dono channels ek saath (parallel) check hote hain
+// SPEED: dono channels ek saath (parallel) check hote hain.
+// Result: { ok, channels:{c1:bool,c3:bool}, missing:[names], missingList:[channel objects] }  ya  { error }
 async function checkVerifyChannels(userId) {
     const results = await Promise.all(VERIFY_CHANNELS.map(ch => isMember(ch.id, userId)));
     if (results.some(m => m === null)) return { error: 'Channel check failed' };
-    const missing = VERIFY_CHANNELS.filter((ch, i) => !results[i]).map(ch => ch.name);
-    return { ok: missing.length === 0, missing };
+    const channels = {};
+    VERIFY_CHANNELS.forEach((ch, i) => { channels[ch.key] = !!results[i]; });
+    const missingList = VERIFY_CHANNELS.filter((ch, i) => !results[i]);
+    return { ok: missingList.length === 0, channels, missing: missingList.map(c => c.name), missingList };
 }
 
 // user verified ho + abhi bhi required channels mein ho. Fail par error string, pass par null.
@@ -656,7 +660,7 @@ app.use((req, res, next) => {
 });
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/health', (req, res) => res.send(dbReady() ? 'OK' : 'OK (database connecting)'));
-app.get('/api/ping', (req, res) => res.json({ ok: true, db: dbReady(), version: 'babydoge-tapfi-v11-contest-ads' }));
+app.get('/api/ping', (req, res) => res.json({ ok: true, db: dbReady(), version: 'babydoge-tapfi-v12-channel-verify' }));
 
 // ---------- USER API ----------
 
@@ -706,11 +710,31 @@ app.post('/api/me', auth, wrap(async (req, res) => {
     res.json({ ok: true, data });
 }));
 
+// READ-ONLY membership check (Join Our Channels screen automatic check isi ko call karta hai).
+// Koi bonus / verification change nahi hota. Telegram getChatMember se asli membership.
+// Response: { ok, channels:{c1:true/false, c3:true/false}, allJoined, missing:[{id,name}] }
+app.post('/api/channels', auth, wrap(async (req, res) => {
+    if (!rl('chk:' + req.user.id, 40, 60000)) return res.json({ ok: false, error: 'Too many checks, please wait a few seconds.' });
+    const r = await checkVerifyChannels(req.user.id);
+    if (r.error) return res.json({ ok: false, error: 'Could not check right now, please try again shortly' });
+    res.json({
+        ok: true,
+        channels: r.channels,
+        allJoined: r.ok,
+        missing: r.missingList.map(c => ({ id: c.key, name: c.name }))
+    });
+}));
+
 app.post('/api/verify', auth, wrap(async (req, res) => {
     const u = req.user;
     const r = await checkVerifyChannels(u.id);
     if (r.error) return res.json({ ok: false, error: 'Could not verify right now, please try again shortly' });
-    if (!r.ok) return res.json({ ok: false, missing: r.missing, error: 'Must join all channels and tap Check again.' });
+    if (!r.ok) return res.json({
+        ok: false,
+        channels: r.channels,
+        missing: r.missingList.map(c => ({ id: c.key, name: c.name })),
+        error: 'Please join: ' + r.missing.join(', ')
+    });
 
     await User.updateOne({ id: u.id }, { isVerified: true });
     meCheckAt.set(u.id, Date.now());
