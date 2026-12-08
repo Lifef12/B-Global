@@ -418,6 +418,9 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
 .v-go:active{transform:translateY(5px);box-shadow:0 2px 0 #0b6b3e,0 6px 10px rgba(17,154,90,.25)}
 .v-go:disabled{opacity:.7}
 .v-status{margin-top:18px;font-size:13px;font-weight:600;color:var(--mu)}
+.vc-m small.nj{color:#d6365c;letter-spacing:.4px}
+.vc-m small.nj::before{content:"\2715  "}
+.vc-m small.ok::before{content:"\2713  "}
 
 /* ===== AD BUTTONS ===== */
 .ad-card .b3d.sm{min-width:100px;padding:12px 16px;border-radius:16px;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.25);font-size:14px}
@@ -430,6 +433,7 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
 .ad-card .b3d.sm.off{background:var(--bg);color:#9aa5bd;text-shadow:none;box-shadow:var(--inset)}
 </style>
 </head>
+
 <body>
 
 <div id="toast-notification"><i class="fa-solid fa-check"></i><span id="toast-msg">OK</span></div>
@@ -850,47 +854,45 @@ function openLink(url) {
 function openChannel(e, el) { e.preventDefault(); openLink(el.getAttribute('href')); return false; }
 
 /* =====================================================
-   JOIN CHANNELS (verification screen)  --  STRICT FLOW
-   1) User har channel par "Join" dabata hai (link khulta hai).
-   2) Wapas aakar "Verify & Continue" dabata hai.
-   3) Tabhi server asli membership check karta hai.
-   - Screen khulne par ya app me wapas aane par KUCH BHI auto-verify / auto-tick nahi hota.
-   - Pehle se koi "Done" save nahi hota (localStorage me nahi).
-   - Telegram channels: server asli check karta hai. Kisi channel ka naam pehchaan me na aaye
-     to us par tick nahi lagta (conservative).
-   - YouTube: Telegram se verify nahi ho sakta, isliye Subscribe dabane ke baad kam az kam
-     10 second ruk kar Verify dabana zaroori hai.
+   JOIN CHANNELS (verification screen) -- BACKEND-VERIFIED
+   - Join/Subscribe only opens the link; it never marks a channel as joined.
+   - Membership is checked automatically (on open, on return, every 5s) via /api/channels.
+   - Verify & Continue re-checks ALL channels, then /api/verify re-checks again on the server.
    ===================================================== */
-const YT_MIN_MS = 10000;
+const YT_MIN_MS = 10000;   // YouTube cannot be checked by Telegram (see notes)
 const VCH = [
-    { id: 'c1', name: 'Official Channel', url: 'https://t.me/updatechanneluta', keys: ['updates', 'updatechannel', 'channel 1', 'c1'], icon: 'fa-solid fa-bullhorn', yt: false, req: 'Join required', opened: 'Opened ✓ Now come back & tap Verify', ok: 'Joined', btn: 'Join' },
-    { id: 'yt', name: 'YouTube Channel', url: 'https://youtube.com/@cryptotech2.1?si=FElubjfxP-rTFfTs', keys: [], icon: 'fa-brands fa-youtube', yt: true, req: 'Subscribe required', opened: 'Opened ✓ Subscribe, then come back & tap Verify', ok: 'Subscribed', btn: 'Subscribe' },
-    { id: 'c3', name: 'Payments Channel', url: 'https://t.me/freeappsairdrops', keys: ['payouts', 'payments', 'channel 3', 'c3'], icon: 'fa-solid fa-bullhorn', yt: false, req: 'Join required', opened: 'Opened ✓ Now come back & tap Verify', ok: 'Joined', btn: 'Join' }
+    { id: 'c1', name: 'Official Channel', url: 'https://t.me/updatechanneluta', keys: ['updates', 'updatechannel', 'channel 1', 'c1'], icon: 'fa-solid fa-bullhorn', yt: false, nj: 'NOT JOINED' },
+    { id: 'yt', name: 'YouTube Channel', url: 'https://youtube.com/@cryptotech2.1?si=FElubjfxP-rTFfTs', keys: [], icon: 'fa-brands fa-youtube', yt: true, nj: 'NOT SUBSCRIBED' },
+    { id: 'c3', name: 'Payments Channel', url: 'https://t.me/freeappsairdrops', keys: ['payouts', 'payments', 'channel 3', 'c3'], icon: 'fa-solid fa-bullhorn', yt: false, nj: 'NOT JOINED' }
 ];
 const VERIFY_LABEL = '<i class="fa-solid fa-circle-check"></i> Verify &amp; Continue';
-let vSt = {}, vSig = '', vLastClick = 0;
-function vReset() { vSt = {}; VCH.forEach(c => { vSt[c.id] = { tapped: false, joined: false, at: 0 }; }); vSig = ''; }
+// status per channel: 'unknown' (not checked yet) | 'joined' (confirmed) | 'not' (checked, not joined)
+let vSt = {}, vSig = '', vBusy = false, vLastClick = 0, vPoll = null;
+function vReset() { vSt = {}; VCH.forEach(c => { vSt[c.id] = { tapped: false, status: 'unknown', at: 0 }; }); vSig = ''; }
 vReset();
+const vYtOk = () => vSt.yt.tapped && Date.now() - vSt.yt.at >= YT_MIN_MS;
+const vVisible = () => $id('verification-screen').style.display === 'flex';
 
 function renderVerify() {
-    const sig = VCH.map(c => (vSt[c.id].joined ? 'J' : vSt[c.id].tapped ? 'T' : 'N')).join('');
-    if (sig === vSig) return;     // kuch badla nahi: dobara draw nahi (animation na ruke)
+    const sig = VCH.map(c => vSt[c.id].status.charAt(0)).join('');
+    if (sig === vSig) return;      // nothing changed: don't redraw (keeps animations smooth)
     vSig = sig;
-    const n = VCH.filter(c => vSt[c.id].joined).length;
+    const n = VCH.filter(c => vSt[c.id].status === 'joined').length;
     $id('v-count').innerText = n + ' / ' + VCH.length + ' joined';
     $id('v-fill').style.width = (n / VCH.length * 100) + '%';
     $id('v-list').innerHTML = VCH.map(c => {
-        const s = vSt[c.id], j = s.joined, w = !j && s.tapped;
-        const small = j ? c.ok : (w ? c.opened : c.req);
-        const cls = j ? 'ok' : (w ? 'wt' : 'req');
+        const st = vSt[c.id].status, j = st === 'joined';
+        const small = j ? 'VERIFIED' : (st === 'unknown' ? 'Checking...' : c.nj);
+        const cls = j ? 'ok' : (st === 'unknown' ? 'wt' : 'nj');
         const btn = j
-            ? '<span class="vc-btn done"><i class="fa-solid fa-circle-check"></i> Done</span>'
-            : '<button class="vc-btn join" data-j="' + c.id + '"><i class="fa-solid fa-link"></i> ' + (w ? 'Open again' : c.btn) + '</button>';
+            ? '<span class="vc-btn done"><i class="fa-solid fa-circle-check"></i> JOINED</span>'
+            : '<button class="vc-btn join" data-j="' + c.id + '"><i class="fa-solid fa-link"></i> ' + (c.yt ? 'Subscribe' : 'Join') + '</button>';
         return '<div class="vc' + (j ? ' done' : '') + '"><div class="vc-ic' + (c.yt ? ' yt' : '') + '"><i class="' + c.icon + '"></i></div>' +
             '<div class="vc-m"><b>' + c.name + '</b><small class="' + cls + '">' + small + '</small></div>' + btn + '</div>';
     }).join('');
 }
-// Join button: sirf asli touch se (delegated)
+
+// Join button (real touch only). Opening a channel NEVER marks it joined.
 $id('v-list').addEventListener('click', e => {
     if (e.isTrusted === false) return;
     const b = e.target.closest('[data-j]'); if (!b) return;
@@ -898,67 +900,87 @@ $id('v-list').addEventListener('click', e => {
 });
 function vJoin(id) {
     const c = VCH.find(x => x.id === id); if (!c) return;
-    const s = vSt[id]; if (s.joined) return;
-    if (!s.tapped) { s.tapped = true; s.at = Date.now(); }   // pehli baar kholne ka time (YouTube gating)
+    const s = vSt[id]; if (s.status === 'joined') return;
+    s.tapped = true; if (!s.at) s.at = Date.now();
     openLink(c.url);
-    renderVerify();
+    vStartPoll();
 }
-// server ke 'missing' me se wo channel ids jo pakke se missing hain. Naam pehchaan me na aaye to dono Telegram channels missing maane jate hain.
-function vMissingIds(missing) {
-    const ids = new Set(); let unknown = false;
-    (missing || []).forEach(m => {
-        const raw = String((m && (m.id || m.name || m.key)) || m).toLowerCase();
-        const hit = VCH.filter(c => !c.yt && (raw === c.id || c.keys.some(k => raw.indexOf(k) > -1)));
-        if (hit.length) hit.forEach(c => ids.add(c.id)); else unknown = true;
+
+// Apply a backend answer: {channels:{c1:true,c3:false}} or {missing:['c3']}
+function vApply(r) {
+    const ch = r && r.channels;
+    const miss = r && Array.isArray(r.missing) ? r.missing.map(m => String((m && (m.id || m.name)) || m).toLowerCase()) : null;
+    const isMiss = c => miss.indexOf(c.id) > -1 || c.keys.some(k => miss.some(m => m.indexOf(k) > -1));
+    const hitAny = !!miss && VCH.some(c => !c.yt && isMiss(c));
+    VCH.forEach(c => {
+        const s = vSt[c.id];
+        if (c.yt) { s.status = vYtOk() ? 'joined' : 'not'; return; }
+        if (ch && ch[c.id] !== undefined) s.status = ch[c.id] ? 'joined' : 'not';
+        else if (miss && miss.length) s.status = (!hitAny || isMiss(c)) ? 'not' : 'joined';   // unknown names => treat as NOT joined
     });
-    if (unknown) VCH.forEach(c => { if (!c.yt) ids.add(c.id); });
-    return ids;
+    renderVerify();
+    if (VCH.every(c => vSt[c.id].status === 'joined')) vStopPoll();
 }
+
+// Read-only membership check (no bonus, no verification side effects) -> /api/channels
+async function vCheckAll(manual) {
+    if (vBusy) { if (!manual) return false; while (vBusy) await sleep(100); }
+    vBusy = true;
+    const r = await api('/api/channels', {});
+    vBusy = false;
+    if (r && r.ok) { vApply(r); return true; }
+    vApply(null);                                   // only refreshes the YouTube timer
+    if (manual) showToast((r && r.error) || 'Could not check right now, please try again');
+    return false;
+}
+
+// Automatic checking: on open, on return to the app, and every 5s while this screen is open
+function vStartPoll() {
+    vStopPoll();
+    vPoll = setInterval(() => { if (!vVisible()) { vStopPoll(); return; } if (!document.hidden) vCheckAll(false); }, 5000);
+}
+function vStopPoll() { if (vPoll) { clearInterval(vPoll); vPoll = null; } }
+const vOnReturn = () => { if (vVisible() && !document.hidden) vCheckAll(false); };
+document.addEventListener('visibilitychange', vOnReturn);
+window.addEventListener('focus', vOnReturn);
+try { if (tg && tg.onEvent) tg.onEvent('activated', vOnReturn); } catch (e) {}
+
 $id('verify-btn').addEventListener('click', e => { if (e.isTrusted === false) return; checkVerification(); });
 async function checkVerification() {
     if (verifying) return;
     const now = Date.now();
-    if (now - vLastClick < 1500) return;      // spam / double-tap roko
+    if (now - vLastClick < 1500) return;            // spam / double-tap guard
     vLastClick = now;
-    // 1) har channel par pehle Join dabana zaroori
-    const un = VCH.filter(c => !vSt[c.id].tapped);
-    if (un.length) { showToast('First tap ' + (un[0].yt ? 'Subscribe' : 'Join') + ' on: ' + un.map(c => c.name).join(', ')); return; }
-    // 2) YouTube: kholne ke baad kam az kam 10 sec
-    const left = YT_MIN_MS - (now - vSt.yt.at);
-    if (left > 0) { showToast('Finish subscribing on YouTube, then tap Verify (' + Math.ceil(left / 1000) + 's)'); return; }
-    // 3) ab server asli membership check karega
     verifying = true;
     const btn = $id('verify-btn'); btn.innerText = 'Checking...'; btn.disabled = true;
+    const done = () => { verifying = false; btn.innerHTML = VERIFY_LABEL; btn.disabled = false; };
+    const pendingNames = () => VCH.filter(c => vSt[c.id].status !== 'joined').map(c => c.name).join(', ');
+    // 1) fresh membership check of ALL channels from the backend
+    if (!(await vCheckAll(true))) { done(); return; }
+    if (VCH.some(c => vSt[c.id].status !== 'joined')) { done(); showToast('Still pending: ' + pendingNames()); return; }
+    // 2) final gate: backend re-checks everything again before verifying the user
     const r = await api('/api/verify', null, 2);
-    verifying = false; btn.innerHTML = VERIFY_LABEL; btn.disabled = false;
+    done();
     if (r.ok) {
-        VCH.forEach(c => { vSt[c.id].joined = true; });
-        renderVerify();
+        VCH.forEach(c => { vSt[c.id].status = 'joined'; });
+        vSig = ''; renderVerify(); vStopPoll();
         await sleep(700);
         setState(r.data); hideVerify(); switchTab('home'); markSeen();
         showToast(r.joinBonus ? 'Verified! Joining bonus +' + rwShort('join', 500000) + ' {BD} added' : 'Verification successful!');
         return;
     }
-    if (r.missing && r.missing.length) {
-        const miss = vMissingIds(r.missing);
-        VCH.forEach(c => {
-            if (c.yt) { vSt.yt.joined = true; return; }
-            if (miss.has(c.id)) { vSt[c.id].joined = false; vSt[c.id].tapped = false; }   // dobara Join dabana padega
-            else vSt[c.id].joined = vSt[c.id].tapped;
-        });
-        renderVerify();
-        showToast('Please join: ' + VCH.filter(c => miss.has(c.id)).map(c => c.name).join(', ') + ', then tap Verify again');
-        return;
-    }
-    showToast(r.error || 'Verification failed');
+    vApply(r);
+    showToast(VCH.some(c => vSt[c.id].status !== 'joined') ? 'Still pending: ' + pendingNames() : (r.error || 'Verification failed'));
 }
 function showVerify() {
-    const el = $id('verification-screen');
-    if (el.style.display !== 'flex') vReset();     // nayi baar khule to sab kuch zero se (koi purana tick nahi)
-    el.style.display = 'flex';
-    renderVerify();
+    const was = vVisible();
+    if (!was) vReset();                              // fresh start every time: no stored ticks
+    $id('verification-screen').style.display = 'flex';
+    vSig = ''; renderVerify();
+    if (!was) { vCheckAll(false); vStartPoll(); }    // automatic check on open
 }
-function hideVerify() { $id('verification-screen').style.display = 'none'; }
+function hideVerify() { $id('verification-screen').style.display = 'none'; vStopPoll(); }
+
 
 /* ===== STARTUP ANIMATION ===== */
 function runIntro(apiPromise) {
