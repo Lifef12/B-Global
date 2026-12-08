@@ -59,16 +59,15 @@ const YT_CLAIM_DELAY = 10 * 1000;
 
 // ---------- CHANNELS ----------
 const CHANNEL_UPDATES = { id: '@updatechanneluta', name: 'Official Updates Channel', url: 'https://t.me/updatechanneluta' };
-const CHANNEL_PAYOUTS = { id: '@cryptotech16', name: 'Official Payouts Channel', url: 'https://t.me/cryptotech16' };
+const CHANNEL_PAYOUTS = { id: '@freeappsairdrops', name: 'Official Payouts Channel', url: 'https://t.me/freeappsairdrops' };
 
 // Verification ke liye channels (app khulne par dono join hone zaroori)
 const VERIFY_CHANNELS = [CHANNEL_UPDATES, CHANNEL_PAYOUTS];
 
 // Telegram tasks (auto verify) - membership server check karta hai.
-// IMPORTANT: Bot ko in dono channels me ADMIN banana zaroori hai (@paymentchanneluta aur @freeappsairdrops),
-// warna membership check fail hoga aur task claim nahi hoga.  (Is bot ke liye: @paymentchanneluta aur @VIP_EARNING_TG)
+// IMPORTANT: Bot ko @updatechanneluta, @freeappsairdrops aur @paymentssb me ADMIN banana zaroori hai.
 const TG_TASKS = {
-    tg2: { id: '@paymentchanneluta', name: 'Payment Channel', url: 'https://t.me/paymentchanneluta' },
+    tg2: { id: '@paymentssb', name: 'Payment Channel', url: 'https://t.me/paymentssb' },
     tg3: { id: '@VIP_EARNING_TG', name: 'VIP Earning Channel', url: 'https://t.me/VIP_EARNING_TG' }
 };
 const TG_TASK_IDS = Object.keys(TG_TASKS);
