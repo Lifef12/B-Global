@@ -680,10 +680,21 @@ async function backgroundVerifyCheck(userId, hasReferrer) {
 }
 
 app.post('/api/me', auth, wrap(async (req, res) => {
-    const u = req.user;
-    if (u.isVerified && Date.now() - (meCheckAt.get(u.id) || 0) > 5 * 60 * 1000) {
+    let u = req.user;
+    // App kholte hi (fresh) ya 2 min baad: channel membership dobara check. Channel chhoda ho to user wapas verify screen par.
+    const wantFresh = !!(req.body && req.body.fresh);
+    if (u.isVerified && (wantFresh || Date.now() - (meCheckAt.get(u.id) || 0) > 2 * 60 * 1000)) {
         meCheckAt.set(u.id, Date.now());
-        backgroundVerifyCheck(u.id, !!u.referredBy);   // await nahi: fire and forget
+        const cr = await checkVerifyChannels(u.id);
+        if (cr.ok === false) {
+            await User.updateOne({ id: u.id }, { isVerified: false });
+            guardAt.delete(u.id);
+            u = await User.findOne({ id: u.id }) || u;
+        } else if (cr.ok === true) {
+            guardAt.set(u.id, Date.now());
+            (async () => { try { if (u.referredBy) await creditReferral(u.id); await creditPendingForReferrer(u.id); } catch (e) { console.log('Referral step error (ignored):', e.message); } })();
+        }
+        // cr.error (Telegram issue) par verified status chhedna nahi
     }
     let data;
     try {
