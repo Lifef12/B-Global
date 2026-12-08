@@ -4,10 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!-- SECURITY: sirf zaroori hosts allowed. Agar API_BASE (server URL) badlo to connect-src me bhi wahi URL daalna -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://cdnjs.cloudflare.com https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src https://b-global.onrender.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; font-src https: data:; img-src 'self' data: blob: https:; media-src https: blob: data:; connect-src https:; frame-src https:; child-src https: blob:; object-src 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>$Baby Doge Global 🌎</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<!-- Monetag SDK (zone 12452666) -->
+<script src="https://libtl.com/sdk.js" data-zone="12452666" data-sdk="show_12452666"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800;900&display=swap">
 <style>
@@ -431,6 +433,135 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
 .ad-card:nth-child(4n) .b3d.sm.cy{background:linear-gradient(145deg,#5fe3ff,#1a8fd8);box-shadow:0 6px 14px rgba(26,143,216,.35),inset 0 2px 0 rgba(255,255,255,.45)}
 .ad-card .b3d.sm:not(.cy):not(.off){background:linear-gradient(145deg,#4fe8ad,#0f9b66);box-shadow:0 6px 14px rgba(15,155,102,.4),inset 0 2px 0 rgba(255,255,255,.45)}
 .ad-card .b3d.sm.off{background:var(--bg);color:#9aa5bd;text-shadow:none;box-shadow:var(--inset)}
+
+/* =====================================================
+   PREMIUM 3D PATCH
+   Sirf: Referral link, Withdraw (balance/address/amount/button/history), YouTube Open buttons.
+   ===================================================== */
+
+/* ---------- 1) REFERRAL ---------- */
+#tab-earn > .gl:not(.lvl):not(:last-child) > .lbl{
+  display:inline-flex;align-items:center;gap:6px;width:fit-content;
+  padding:6px 14px;border-radius:99px;margin-bottom:2px;
+  font-weight:900;letter-spacing:1.6px;color:#fff;
+  background:linear-gradient(135deg,#8a5bff,#ff4fa3);
+  box-shadow:0 4px 0 #5a35c4,0 8px 16px rgba(138,91,255,.35),inset 0 1px 0 rgba(255,255,255,.4);
+  text-shadow:0 1px 1px rgba(0,0,0,.25)}
+#tab-earn > .gl:not(.lvl):not(:last-child) > .lbl::before{content:"\1F517";font-size:12px}
+
+#ref-link{
+  color:#4a2fd0;font-weight:800;letter-spacing:.2px;
+  border:2px solid transparent;
+  background-image:linear-gradient(145deg,#f3f0ff,#e3dcff),linear-gradient(135deg,#8a5bff,#3de1ff);
+  background-origin:border-box;background-clip:padding-box,border-box;
+  box-shadow:inset 4px 4px 9px rgba(120,100,200,.28),inset -4px -4px 9px rgba(255,255,255,.9)}
+#ref-link:focus{box-shadow:inset 4px 4px 9px rgba(120,100,200,.28),inset -4px -4px 9px rgba(255,255,255,.9),0 0 0 3px rgba(138,91,255,.3)}
+
+.inp .b3d.sm{
+  color:#fff;min-width:0;padding:13px 16px;border-radius:16px;
+  background:linear-gradient(145deg,#ffb03d,#ff6a00);
+  box-shadow:0 5px 0 #b84d00,0 10px 18px rgba(255,106,0,.4),inset 0 2px 0 rgba(255,255,255,.5);
+  text-shadow:0 1px 1px rgba(0,0,0,.3)}
+.inp .b3d.sm:active{transform:translateY(4px);box-shadow:0 1px 0 #b84d00,0 4px 8px rgba(255,106,0,.35),inset 0 2px 0 rgba(255,255,255,.4)}
+
+#tab-earn .b3d.vi{
+  color:#fff;padding:16px;border-radius:20px;font-size:16px;letter-spacing:.3px;
+  background:linear-gradient(145deg,#a98bff,#6a3de0 60%,#4b25b8);
+  box-shadow:0 7px 0 #3a1c94,0 14px 24px rgba(106,61,224,.4),inset 0 2px 0 rgba(255,255,255,.45);
+  text-shadow:0 1px 2px rgba(0,0,0,.3)}
+#tab-earn .b3d.vi:active{transform:translateY(5px);box-shadow:0 2px 0 #3a1c94,0 6px 12px rgba(106,61,224,.35),inset 0 2px 0 rgba(255,255,255,.35)}
+
+/* ---------- 2) WITHDRAW ---------- */
+.wd-bal{
+  font-size:clamp(30px,10vw,42px);
+  background:linear-gradient(135deg,#00c6ff 0%,#6a3de0 50%,#ff4fa3 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 6px rgba(106,61,224,.25))}
+.wd-unit{color:#6a3de0}
+
+/* Amount field: warm (gold/orange) */
+#tab-withdraw .field{
+  border:2px solid transparent;padding:0 8px 0 14px;
+  background-image:linear-gradient(145deg,#fff8e8,#ffecc4),linear-gradient(135deg,#ffb21c,#ff4fa3);
+  background-origin:border-box;background-clip:padding-box,border-box;
+  box-shadow:inset 4px 4px 9px rgba(210,150,40,.28),inset -4px -4px 9px rgba(255,255,255,.9)}
+#tab-withdraw .field i{color:#e08a00;font-size:18px}
+#withdraw-amount{color:#7a3b00;font-weight:800;font-size:16px}
+#withdraw-amount::placeholder{color:#b88a4a;font-weight:700}
+#tab-withdraw .field .b3d.sm{
+  color:#fff;background:linear-gradient(145deg,#ffb03d,#ff6a00);border-radius:12px;
+  box-shadow:0 4px 0 #b84d00,0 8px 14px rgba(255,106,0,.35),inset 0 1px 0 rgba(255,255,255,.5);
+  text-shadow:0 1px 1px rgba(0,0,0,.3)}
+#tab-withdraw .field .b3d.sm:active{transform:translateY(3px);box-shadow:0 1px 0 #b84d00,inset 0 1px 0 rgba(255,255,255,.4)}
+
+/* Wallet address: cool (cyan/violet) */
+#manual-addr{
+  border:2px solid transparent;color:#1d3a8a;font-weight:800;
+  background-image:linear-gradient(145deg,#eaf7ff,#d6ecff),linear-gradient(135deg,#3de1ff,#6a3de0);
+  background-origin:border-box;background-clip:padding-box,border-box;
+  box-shadow:inset 4px 4px 9px rgba(60,130,200,.28),inset -4px -4px 9px rgba(255,255,255,.9)}
+#manual-addr::placeholder{color:#6f90c4;font-weight:700}
+#manual-addr:focus{box-shadow:inset 4px 4px 9px rgba(60,130,200,.28),inset -4px -4px 9px rgba(255,255,255,.9),0 0 0 3px rgba(61,225,255,.35)}
+
+/* Enter Wallet Address / Withdraw button */
+#wd-btn{
+  color:#fff;padding:17px;border-radius:22px;font-size:16px;letter-spacing:.5px;
+  background:linear-gradient(145deg,#ffd45e,#ff9c1a 55%,#ff6a00);
+  box-shadow:0 7px 0 #b04a00,0 16px 26px rgba(255,122,26,.4),inset 0 2px 0 rgba(255,255,255,.5);
+  text-shadow:0 1px 2px rgba(0,0,0,.3);margin-bottom:8px}
+#wd-btn:active{transform:translateY(5px);box-shadow:0 2px 0 #b04a00,0 6px 12px rgba(255,122,26,.35),inset 0 2px 0 rgba(255,255,255,.4)}
+
+/* Withdrawal history */
+.wd-head{
+  padding:10px 10px;margin:4px 0 6px;border-radius:14px;
+  background:var(--bg);box-shadow:var(--inset);font-weight:900;letter-spacing:.3px}
+.wd-head span:nth-child(1){color:#6a3de0}
+.wd-head span:nth-child(2){color:#0891b2}
+.wd-head span:nth-child(3){color:#e08a00}
+.wd-head span:nth-child(4){color:#0f9b66}
+.wd-r{padding:12px 10px;font-weight:700}
+.wd-r span:nth-child(1){color:#5a6784}
+.wd-r span:nth-child(2){color:#0891b2;font-weight:800}
+.wd-r span:nth-child(3){color:#d6365c;font-weight:900}
+.wd-r .st-paid,.wd-r .st-pending,.wd-r .st-declined{padding:5px 6px;font-weight:900;box-shadow:0 3px 6px rgba(0,0,0,.08)}
+.wd-r .st-paid{background:linear-gradient(145deg,#d9fbea,#b6f2d4)}
+.wd-r .st-pending{background:linear-gradient(145deg,#fff3d0,#ffe29a)}
+.wd-r .st-declined{background:linear-gradient(145deg,#ffe1e8,#ffc3d0)}
+
+/* ---------- 3) YOUTUBE TASK BUTTONS ---------- */
+.task:has(#task-yt1-btn),.task:has(#task-yt2-btn){
+  background:linear-gradient(145deg,#e6ebf5,#d9e0ee);
+  box-shadow:var(--raise),inset 0 1px 0 rgba(255,255,255,.7)}
+.ti.yt{box-shadow:0 5px 0 #a3142f,0 10px 16px rgba(212,32,74,.3),inset 0 2px 0 rgba(255,255,255,.4)}
+
+#task-yt1-btn,#task-yt2-btn{
+  min-width:96px;padding:12px 18px;border-radius:16px;font-size:14px;font-weight:900;letter-spacing:.3px;
+  color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3);
+  transition:transform .08s,box-shadow .08s}
+#task-yt1-btn:active,#task-yt2-btn:active{transform:translateY(4px)}
+
+/* Open */
+#task-yt1-btn.cy{
+  background:linear-gradient(145deg,#ff7a8c,#e8307f 60%,#c21866);
+  box-shadow:0 6px 0 #8f0f4a,0 12px 20px rgba(232,48,127,.4),inset 0 2px 0 rgba(255,255,255,.45)}
+#task-yt2-btn.cy{
+  background:linear-gradient(145deg,#5fe3ff,#2a7bff 60%,#1a52c4);
+  box-shadow:0 6px 0 #123b8f,0 12px 20px rgba(42,123,255,.4),inset 0 2px 0 rgba(255,255,255,.45)}
+#task-yt1-btn.cy:active{box-shadow:0 2px 0 #8f0f4a,0 5px 10px rgba(232,48,127,.35),inset 0 2px 0 rgba(255,255,255,.35)}
+#task-yt2-btn.cy:active{box-shadow:0 2px 0 #123b8f,0 5px 10px rgba(42,123,255,.35),inset 0 2px 0 rgba(255,255,255,.35)}
+
+/* Submit */
+#task-yt1-btn.vi,#task-yt2-btn.vi{
+  background:linear-gradient(145deg,#b79cff,#6a3de0 60%,#4b25b8);
+  box-shadow:0 6px 0 #3a1c94,0 12px 20px rgba(106,61,224,.4),inset 0 2px 0 rgba(255,255,255,.45)}
+/* Claim */
+#task-yt1-btn:not(.cy):not(.vi):not(.off),#task-yt2-btn:not(.cy):not(.vi):not(.off){
+  background:linear-gradient(145deg,#6af0b8,#19b97a 60%,#0f8a5a);
+  box-shadow:0 6px 0 #0a6340,0 12px 20px rgba(25,185,122,.4),inset 0 2px 0 rgba(255,255,255,.45)}
+/* Claimed / Locked */
+#task-yt1-btn.off,#task-yt2-btn.off{
+  background:var(--bg);color:#8b97b3;text-shadow:none;transform:none;
+  box-shadow:var(--inset)}
 </style>
 </head>
 
@@ -810,7 +941,7 @@ async function api(path, body, retries = 0) {
     }
 }
 
-function setState(d) { S = d; timeOffset = (d.serverTime || Date.now()) - Date.now(); renderAll(); }
+function setState(d) { S = d; timeOffset = (d.serverTime || Date.now()) - Date.now(); renderAll(); if (d.isVerified) startInApp(); }
 
 const rwVal = (k, d) => (S && S.rewards && Number(S.rewards[k])) || d;
 const rwShort = (k, d) => short(rwVal(k, d));
@@ -1324,8 +1455,8 @@ function renderHistory() {
     if (!h.length) { box.innerHTML = '<div class="ref-empty">No withdrawal requests yet.</div>'; return; }
     box.innerHTML = h.map(i => {
         const st = String(i.status).toUpperCase();
-        const cls = st === 'PAID' ? 'st-paid' : st === 'DECLINED' ? 'st-declined' : 'st-pending';
-        const label = st === 'PAID' ? '✓ Completed' : st === 'DECLINED' ? '✕ DECLINED' : 'PENDING';
+        const cls = stCls(st);
+        const label = stLab(st);
         return '<div class="wd-r"><span>' + fmtDate(i.date) + '</span><span>' + String(i.address).slice(0, 6).replace(/[^0-9a-zA-Z]/g, '') + '...</span><span>-' + fmt(i.amount) + '</span><span class="' + cls + '">' + label + '</span></div>';
     }).join('');
 }
@@ -1449,12 +1580,36 @@ function switchEarnSeg(k) {
     if (k === 'ads') { renderAdBtn(); setTimeout(adFill, 60); }
 }
 
+/* ===== MONETAG ADS (zone 12452666) =====
+   Rewarded Interstitial pehle (zyada earning), na chale to Rewarded Popup fallback.
+   Reward tab hi milta hai jab ad dikha ho aur kam az kam AD_WAIT seconds guzar chuke hon. */
+const AD_FN = () => (typeof window.show_12452666 === 'function' ? window.show_12452666 : null);
+async function playAd() {
+    const fn = AD_FN(); if (!fn) return false;
+    try { await fn(); return true; } catch (e) {}
+    try { await fn('pop'); return true; } catch (e) {}
+    return false;
+}
 async function adCycle(setLabel) {
+    if (!AD_FN()) return { ok: false, error: 'Ad not available. Please try again later.' };
     const st = await api('/api/ad/start', {});
     if (!st.ok) return st;
-    for (let s = Math.round(AD_WAIT / 1000); s > 0; s--) { setLabel('Wait ' + s + 's'); await sleep(1000); }
+    const t0 = Date.now();
+    setLabel('Loading ad...'); renderAdBtn();
+    const shown = await playAd();
+    if (!shown) return { ok: false, error: 'No ad available right now. Please try again.' };
+    let left;
+    while ((left = Math.ceil((AD_WAIT - (Date.now() - t0)) / 1000)) > 0) { setLabel('Wait ' + left + 's'); renderAdBtn(); await sleep(500); }
     return { ok: true, token: st.token };
 }
+/* In-App Interstitial: verified user ke liye app khulne ke baad khud ads (frequency 2, 6 min, 30s gap) */
+let inAppOn = false;
+function startInApp() {
+    if (inAppOn || PREVIEW || !AD_FN()) return;
+    inAppOn = true;
+    try { Promise.resolve(window.show_12452666({ type: 'inApp', inAppSettings: { frequency: 2, capping: 0.1, interval: 30, timeout: 5, everyPage: false } })).catch(() => {}); } catch (e) {}
+}
+
 async function watchAd(i) {
     i = Number(i) || 0;
     if (!S || !S.isVerified) { showVerify(); return; }
@@ -1484,6 +1639,8 @@ async function watchAd(i) {
 }
 
 /* ===== ACTIVITY HISTORY ===== */
+const stCls = st => st === 'PAID' ? 'st-paid' : st === 'DECLINED' ? 'st-declined' : 'st-pending';
+const stLab = st => st === 'PAID' ? '✓ Approved' : st === 'DECLINED' ? '✕ DECLINED' : '⏳ Processing';
 const ACT_META = { wd: ['fa-sack-dollar', '#19b97a', 'Withdraw'], ref: ['fa-user-plus', '#8a5bff', 'Referrals'], task: ['fa-list-check', '#0891b2', 'Tasks'], ad: ['fa-circle-play', '#ff4fa3', 'Ads'], tap: ['fa-hand-pointer', '#e08a00', 'Taps'] };
 const TASK_NAMES = { tg2: 'Join Telegram Channel', yt1: 'Subscribe YouTube 1', yt2: 'Subscribe YouTube 2' };
 let actFilter = 'all';
@@ -1505,8 +1662,8 @@ function renderActivity() {
     const all = buildActivities(), list = actFilter === 'all' ? all : all.filter(a => a.t === actFilter);
     $id('act-list').innerHTML = list.length ? list.map(a => {
         const m = ACT_META[a.t], pos = a.amt >= 0;
-        const cls = a.st === 'PAID' ? 'st-paid' : a.st === 'DECLINED' ? 'st-declined' : 'st-pending';
-        const lab = a.st === 'PAID' ? '✓ Completed' : a.st === 'DECLINED' ? '✕ DECLINED' : hx(a.st);
+        const cls = stCls(a.st);
+        const lab = a.t === 'wd' ? stLab(a.st) : (a.st === 'PAID' ? '✓ Approved' : a.st === 'DECLINED' ? '✕ DECLINED' : a.st === 'PENDING' ? '⏳ Processing' : hx(a.st));
         return '<div class="act-item"><div class="act-ic" style="color:' + m[1] + '"><i class="fa-solid ' + m[0] + '"></i></div><div class="act-m"><b>' + a.title + '</b><small>' + a.sub + (a.date ? ' • ' + fmtDate(a.date) : '') + '</small></div><div class="act-a ' + (pos ? 'p' : 'm') + '">' + (pos ? '+' : '-') + fmt(Math.abs(a.amt)) + (a.st ? '<span class="' + cls + '">' + lab + '</span>' : '') + '</div></div>';
     }).join('') : '<div class="ref-empty">No activity yet.</div>';
 }
