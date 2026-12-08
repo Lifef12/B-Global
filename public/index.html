@@ -601,7 +601,7 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
    (https://i.ibb.co/xxxx/name.png) use karein: ibb.co par image kholkar
    "Direct link" copy karein.
    ===================================================== */
-const LOGO = 'https://ibb.co/PZsShkCk';
+const LOGO = 'https://i.ibb.co/bMWv7KwM/1edff65fa37958a5f19ab25b2bca3aa1-1.jpg';
 document.querySelectorAll('img[data-logo]').forEach(i => { i.src = LOGO; });
 const BDI = '<img class="lg" src="' + LOGO + '" alt="">';   // inline logo (amounts / text ke saath)
 
@@ -978,7 +978,7 @@ async function startApp() {
     const seen = await withTimeout(seenBefore(), 800, false);
     await withTimeout(devPromise, 2500, DEVICE);
     if (DEVICE.conflict) { showLock('Multiple account detected', 'This phone is already linked to another account. Only one account per device is allowed.', 'MULTIPLE ACCOUNT'); return; }
-    const r = await api('/api/me', null, 5);
+    const r = await api('/api/me', { fresh: true }, 5);
     if (BLOCKED) return;
     if (r.banned) { showLock('Account banned', 'Your account is banned.', 'BANNED'); return; }
     if (!r.ok) { showRetry(r.error || 'Server error'); return; }
@@ -1068,7 +1068,7 @@ async function flushTaps() {
     if (tapInfo().done > d0) showToast('Line completed! +' + fmtP(rwVal('line', ROUND_REWARD)) + ' {BD} earned');
     if (pending > 0) { const t = tapInfo(); if (pending >= FLUSH_EVERY || lineTotal(t) >= t.target) flushTaps(); else flushT = setTimeout(flushTaps, 800); }
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) flushTaps(); else refreshMe(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushTaps(); else refreshMe(true); });
 
 function renderTap() {
     if (!S) return;
@@ -1203,9 +1203,9 @@ function switchTab(t) {
     window.scrollTo(0, 0);
     if (t === 'earn' || t === 'withdraw') refreshMe();
 }
-async function refreshMe() {
+async function refreshMe(fresh) {
     if (!S || !S.isVerified || document.hidden || pending > 0 || inflight > 0 || tapBusy || busy || adBusy) return;
-    const r = await api('/api/me'); if (r.ok) setState(r.data);
+    const r = await api('/api/me', { fresh: !!fresh }); if (r.ok) { setState(r.data); if (!r.data.isVerified) { showVerify(); showToast('Please rejoin all channels and verify again.'); } }
 }
 setInterval(() => { if (!BLOCKED) refreshMe(); }, 60000);
 /* basic hardening */
