@@ -554,10 +554,10 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
           <button class="b3d sm cy" id="task-tg2-btn" onclick="handleTask('tg2')">Start</button></div>
         <div class="gl task tilt"><div class="ti yt"><i class="fa-brands fa-youtube"></i></div>
           <div class="tm"><b>Subscribe YouTube 1</b><span class="rwp rw-task">+5M</span><small>Subscribe, submit your task &amp; claim your reward!</small></div>
-          <button class="b3d sm cy" id="task-yt1-btn" onclick="handleYT('yt1','https://youtu.be/XnUIPsJE454')">Open</button></div>
+          <button class="b3d sm cy" id="task-yt1-btn" onclick="handleYT('yt1','https://youtu.be/uq7Y3iUFRrU?si=u9OQja1YmDPs_nzU')">Open</button></div>
         <div class="gl task tilt"><div class="ti yt"><i class="fa-brands fa-youtube"></i></div>
           <div class="tm"><b>Subscribe YouTube 2</b><span class="rwp rw-task">+5M</span><small>Subscribe, submit your task &amp; claim your reward!</small></div>
-          <button class="b3d sm cy" id="task-yt2-btn" onclick="handleYT('yt2','https://youtu.be/f3vEICq8Y7A?si=TI9u7rk-4Bl_mhZL')">Open</button></div>
+          <button class="b3d sm cy" id="task-yt2-btn" onclick="handleYT('yt2','https://youtube.com/@freecryptoearn6?si=zi_I4O5Fx7BjbMGy')">Open</button></div>
       </div>
     </div>
     <div id="panel-ads" style="display:none">
@@ -1239,7 +1239,7 @@ async function handleTask(id) {
     busy = true;
     const r = await api('/api/task', { taskId: id });
     busy = false;
-    if (!r.ok) { showToast(r.error || 'Error'); return; }
+    if (!r.ok) { taskState[id] = null; updateTaskButtons(); showToast(r.error || 'Error'); return; }
     setState(r.data); showToast('+' + rwShort('task', 5000000) + ' {BD} claimed!');
 }
 async function handleYT(id, link) {
