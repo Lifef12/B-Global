@@ -207,8 +207,35 @@ box-shadow:0 1px 0 #a35d00,0 2px 0 #a35d00,0 3px 0 #a35d00,0 4px 0 #a35d00,0 5px
 .ch span{display:flex;align-items:center;gap:12px}
 .ch span i{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:18px;background:linear-gradient(135deg,#3de1ff,#2a7bff);color:#fff}
 .ch.yt span i{background:linear-gradient(135deg,#ff5c7a,#d4204a)}
-#ax-loader{position:fixed;inset:0;z-index:999999997;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:14px;font-weight:700;text-align:center;padding:24px}
-.ax-spin{width:46px;height:46px;border-radius:50%;border:4px solid rgba(100,115,150,.2);border-top-color:#ff9c1a;animation:rot .8s linear infinite}
+
+/* ---------- PROFESSIONAL LOADER ---------- */
+#ax-loader{position:fixed;inset:0;z-index:999999997;display:flex;align-items:center;justify-content:center;padding:24px;overflow:hidden;transition:opacity .35s}
+#ax-loader.hide{opacity:0;pointer-events:none}
+.ld-glow{position:absolute;width:520px;height:520px;border-radius:50%;left:50%;top:36%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,170,40,.3),transparent 65%);filter:blur(10px);animation:ldglow 3.2s ease-in-out infinite;pointer-events:none}
+@keyframes ldglow{50%{transform:translate(-50%,-50%) scale(1.15);opacity:.7}}
+.ld-wrap{position:relative;width:100%;max-width:340px;text-align:center}
+.ld-logo{position:relative;width:128px;height:128px;margin:0 auto 30px;border-radius:50%}
+.ld-logo img{position:relative;width:100%;height:100%;border-radius:50%;object-fit:cover;background:#fff;border:4px solid var(--bg);box-shadow:10px 10px 22px var(--sd),-10px -10px 22px var(--sl),0 0 36px rgba(255,170,30,.45);animation:ldfloat 3s ease-in-out infinite}
+@keyframes ldfloat{50%{transform:translateY(-6px)}}
+.ld-ring{position:absolute;border-radius:50%;border:3px solid transparent}
+.ld-ring.r1{inset:-14px;border-top-color:#ffb21c;border-right-color:#ff4fa3;animation:rot 1.4s linear infinite}
+.ld-ring.r2{inset:-28px;border-bottom-color:#3de1ff;border-left-color:#8a5bff;opacity:.7;animation:rot 2.6s linear infinite reverse}
+.ld-name{font-size:27px;font-weight:900;letter-spacing:-.5px;color:var(--ink)}
+.ld-name b{background:linear-gradient(90deg,#ffb21c,#ff4fa3);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ld-tag{margin-top:6px;font-size:11px;font-weight:800;letter-spacing:3px;color:var(--mu);text-transform:uppercase}
+.ld-bar{height:18px;margin-top:32px;border-radius:99px;background:var(--bg);box-shadow:var(--inset);padding:4px;overflow:hidden}
+.ld-bar i{display:block;height:100%;width:0;border-radius:99px;position:relative;overflow:hidden;background:linear-gradient(90deg,#ffb21c,#ff7a1a 55%,#ff4fa3);transition:width .25s ease;box-shadow:0 0 12px rgba(255,140,40,.6)}
+.ld-bar i::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.65),transparent);animation:ldshine 1.4s linear infinite}
+@keyframes ldshine{to{left:140%}}
+.ld-meta{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13px;font-weight:700;color:var(--tx2);text-align:left;gap:10px}
+.ld-meta b{font-size:15px;font-weight:900;color:#e08a00}
+.ld-foot{margin-top:26px;font-size:12px;font-weight:700;color:var(--mu);display:flex;align-items:center;justify-content:center;gap:7px}
+.ld-foot i{color:#19b97a}
+#ld-retry{display:none;margin-top:20px;width:100%}
+#ax-loader.err .ld-bar i{background:linear-gradient(90deg,#ff7a8c,#d6365c);box-shadow:none}
+#ax-loader.err .ld-bar i::after{display:none}
+#ax-loader.err .ld-meta b{color:#d6365c}
+
 #blocked-screen{display:none;position:fixed;inset:0;z-index:1000000000;align-items:center;justify-content:center;padding:20px}
 .bk-box{width:100%;max-width:380px;text-align:center;padding:30px 22px}
 .bk-ic{font-size:58px;margin-bottom:10px}
@@ -368,17 +395,21 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
 .v-list{width:100%;margin-top:18px;display:flex;flex-direction:column;gap:14px}
 .vc{display:flex;align-items:center;gap:12px;padding:12px;border-radius:22px;background:var(--bg);box-shadow:var(--raise-s);text-align:left;border:2px solid transparent;transition:border-color .3s}
 .vc.done{border-color:rgba(25,185,122,.45)}
-.vc-ic{width:54px;height:54px;border-radius:18px;display:grid;place-items:center;font-size:24px;color:#fff;flex:none;background:linear-gradient(145deg,#3de1ff,#2a7bff);box-shadow:4px 4px 9px var(--sd),-3px -3px 8px var(--sl)}
+.vc-ic{position:relative;width:54px;height:54px;border-radius:18px;display:grid;place-items:center;font-size:24px;color:#fff;flex:none;background:linear-gradient(145deg,#3de1ff,#2a7bff);box-shadow:4px 4px 9px var(--sd),-3px -3px 8px var(--sl)}
 .vc-ic.yt{background:linear-gradient(145deg,#ff5c7a,#d4204a)}
+.vc.done .vc-ic::after{content:"✓";position:absolute;right:-7px;bottom:-7px;width:24px;height:24px;border-radius:50%;background:#19b97a;color:#fff;font-size:13px;font-weight:900;display:grid;place-items:center;border:2px solid var(--bg);animation:vpop .45s cubic-bezier(.2,1.6,.4,1)}
 .vc-m{flex:1;min-width:0}
 .vc-m b{display:block;font-size:16px;font-weight:800;color:var(--ink)}
 .vc-m small{display:block;margin-top:3px;font-size:12px;font-weight:800}
 .vc-m small.ok{color:#0f9b66}
 .vc-m small.req{color:#c98400}
+.vc-m small.wt{color:#2a7bff}
 .vc-btn{border:0;border-radius:16px;padding:12px 16px;min-width:108px;font-size:14px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;color:#fff;font-family:inherit}
 .vc-btn.join{background:linear-gradient(145deg,#4fe8ad,#0f9b66);box-shadow:0 6px 14px rgba(15,155,102,.35),inset 0 2px 0 rgba(255,255,255,.45);text-shadow:0 1px 1px rgba(0,0,0,.2)}
 .vc-btn.join:active{transform:translateY(2px);box-shadow:0 2px 6px rgba(15,155,102,.3)}
-.vc-btn.done{background:var(--bg);color:#0f9b66;box-shadow:var(--inset);cursor:default}
+.vc-btn.done{background:var(--bg);color:#0f9b66;box-shadow:var(--inset);cursor:default;animation:vpop .45s cubic-bezier(.2,1.6,.4,1)}
+.vc-btn.wait{background:var(--bg);color:#2a7bff;box-shadow:var(--inset);cursor:default}
+@keyframes vpop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
 .v-go{width:100%;margin-top:22px;border:0;border-radius:22px;padding:17px;font-size:17px;font-weight:800;color:#fff;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;background:linear-gradient(180deg,#34d98a,#119a5a);box-shadow:0 7px 0 #0b6b3e,0 16px 24px rgba(17,154,90,.3),inset 0 2px 0 rgba(255,255,255,.4);text-shadow:0 1px 1px rgba(0,0,0,.25)}
 .v-go:active{transform:translateY(5px);box-shadow:0 2px 0 #0b6b3e,0 6px 10px rgba(17,154,90,.25)}
 .v-go:disabled{opacity:.7}
@@ -433,7 +464,19 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
   </div>
 </div>
 
-<div id="ax-loader"><div class="ax-spin"></div><p>Loading $Baby Doge Global 🌎...</p></div>
+<!-- LOADER (pehli screen) -->
+<div id="ax-loader">
+  <div class="ld-glow"></div>
+  <div class="ld-wrap">
+    <div class="ld-logo"><span class="ld-ring r1"></span><span class="ld-ring r2"></span><img data-logo alt="$BabyDoge"></div>
+    <div class="ld-name">Baby Doge <b>Global</b> 🌎</div>
+    <div class="ld-tag">Tap • Earn • Withdraw</div>
+    <div class="ld-bar"><i id="ld-fill"></i></div>
+    <div class="ld-meta"><span id="ld-msg">Starting up...</span><b id="ld-pct">0%</b></div>
+    <button class="b3d" id="ld-retry" onclick="location.reload()"><i class="fa-solid fa-rotate-right"></i> Try again</button>
+    <div class="ld-foot"><i class="fa-solid fa-shield-halved"></i> Secure connection</div>
+  </div>
+</div>
 
 <div id="blocked-screen">
   <div class="bk-box gl">
@@ -453,7 +496,7 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
     <div class="v-bar"><i id="v-fill"></i></div>
     <div class="v-list" id="v-list"></div>
     <button class="v-go" id="verify-btn" onclick="checkVerification(true)"><i class="fa-solid fa-circle-check"></i> Verify &amp; Continue</button>
-    <div class="v-status">Join all channels, then tap Verify &amp; Continue</div>
+    <div class="v-status">Join each channel, a green tick will appear automatically</div>
   </div>
 </div>
 
@@ -507,17 +550,14 @@ input:focus{box-shadow:var(--inset),0 0 0 2px rgba(124,77,255,.35)}
       <p class="sub" style="margin-bottom:12px">Complete social tasks and earn <b class="rw-task-n">5M</b> each.</p>
       <div class="tasks-list">
         <div class="gl task tilt"><div class="ti"><i class="fa-brands fa-telegram"></i></div>
-          <div class="tm"><b>Join Telegram</b><span class="rwp rw-task">+5M</span></div>
+          <div class="tm"><b>Join Telegram Channel</b><span class="rwp rw-task">+5M</span></div>
           <button class="b3d sm cy" id="task-tg2-btn" onclick="handleTask('tg2')">Start</button></div>
-        <div class="gl task tilt"><div class="ti"><i class="fa-brands fa-telegram"></i></div>
-          <div class="tm"><b>Join VIP Channel</b><span class="rwp rw-task">+5M</span></div>
-          <button class="b3d sm cy" id="task-tg3-btn" onclick="handleTask('tg3')">Start</button></div>
         <div class="gl task tilt"><div class="ti yt"><i class="fa-brands fa-youtube"></i></div>
-          <div class="tm"><b>YouTube 1</b><span class="rwp rw-task">+5M</span><small>Subscribe, submit your task &amp; claim your reward!</small></div>
-          <button class="b3d sm cy" id="task-yt1-btn" onclick="handleYT('yt1','https://youtube.com/@cryptotech2.1?si=Se0lLUv35lh1wVTn')">Open</button></div>
+          <div class="tm"><b>Subscribe YouTube 1</b><span class="rwp rw-task">+5M</span><small>Subscribe, submit your task &amp; claim your reward!</small></div>
+          <button class="b3d sm cy" id="task-yt1-btn" onclick="handleYT('yt1','https://youtu.be/XnUIPsJE454')">Open</button></div>
         <div class="gl task tilt"><div class="ti yt"><i class="fa-brands fa-youtube"></i></div>
-          <div class="tm"><b>YouTube 2</b><span class="rwp rw-task">+5M</span><small>Subscribe, submit your task &amp; claim your reward!</small></div>
-          <button class="b3d sm cy" id="task-yt2-btn" onclick="handleYT('yt2','https://youtube.com/@noor-e-eman-j4x?si=c2J3wV8q8aTyg1GF')">Open</button></div>
+          <div class="tm"><b>Subscribe YouTube 2</b><span class="rwp rw-task">+5M</span><small>Subscribe, submit your task &amp; claim your reward!</small></div>
+          <button class="b3d sm cy" id="task-yt2-btn" onclick="handleYT('yt2','https://youtu.be/f3vEICq8Y7A?si=TI9u7rk-4Bl_mhZL')">Open</button></div>
       </div>
     </div>
     <div id="panel-ads" style="display:none">
@@ -620,8 +660,8 @@ const PREVIEW = ALLOW_PREVIEW && !initData;
 const nonce = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(16).slice(2));
 const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
 const userId = (tgUser && tgUser.id) || 777777;
-// Server /api/me se tgLinks aaye to wahi use hote hain; warna ye defaults
-const TG_LINKS = { tg2: 'https://t.me/paymentchanneluta', tg3: 'https://t.me/VIP_EARNING_TG' };
+// Task channel link (Telegram task): yahan se hi khulta hai
+const TG_LINKS = { tg2: 'https://t.me/paymentssb' };
 
 const $id = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -630,7 +670,30 @@ const fmt = n => Math.floor(Number(n) || 0).toLocaleString('en-US');
 const fmtP = n => String(Math.floor(Number(n) || 0));
 const short = n => { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6) + 'M' : fmt(n); };
 const hx = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const TASK_BTN = { tg2: 'task-tg2-btn', tg3: 'task-tg3-btn', yt1: 'task-yt1-btn', yt2: 'task-yt2-btn' };
+const TASK_BTN = { tg2: 'task-tg2-btn', yt1: 'task-yt1-btn', yt2: 'task-yt2-btn' };
+
+/* ===== PROFESSIONAL LOADER (progress + status) ===== */
+let ldT = null, ldP = 0, ldT0 = Date.now();
+const LD_MSG = [[0, 'Starting up...'], [22, 'Connecting to server...'], [48, 'Securing your session...'], [72, 'Loading your data...']];
+function ldRender() {
+    $id('ld-fill').style.width = ldP + '%';
+    $id('ld-pct').innerText = Math.floor(ldP) + '%';
+    let m = LD_MSG[0][1];
+    LD_MSG.forEach(x => { if (ldP >= x[0]) m = x[1]; });
+    if (ldP >= 88 && Date.now() - ldT0 > 9000) m = 'Waking up the server, please wait...';
+    $id('ld-msg').innerText = m;
+}
+function ldStart() {
+    ldP = 0; ldT0 = Date.now(); clearInterval(ldT);
+    ldT = setInterval(() => { ldP += (92 - ldP) * 0.05 + 0.1; if (ldP > 93) ldP = 93; ldRender(); }, 120);
+    ldRender();
+}
+async function ldFinish() {
+    clearInterval(ldT); ldP = 100; ldRender(); $id('ld-msg').innerText = 'Ready';
+    await sleep(350);
+    const l = $id('ax-loader');
+    if (l) { l.classList.add('hide'); setTimeout(() => { l.style.display = 'none'; }, 380); }
+}
 
 const TAP_TARGET = 30, ROUNDS_PER_DAY = 10, ROUND_REWARD = 100000;
 const TAP_REWARD = ROUND_REWARD / TAP_TARGET, FLUSH_EVERY = 10;
@@ -649,7 +712,7 @@ $id('rounds').innerHTML = '<b></b>'.repeat(ROUNDS_PER_DAY);
 const minWd = () => (S && S.rules && Number(S.rules.minWithdraw)) || MIN_WITHDRAW;
 const minRefs = () => (S && S.rules && Number(S.rules.minRefs)) || MIN_REFS;
 const refCount = () => ((S && S.referrals) || []).filter(r => r && r.id).length;
-const taskLink = id => (S && S.tgLinks && S.tgLinks[id]) || TG_LINKS[id];
+const taskLink = id => TG_LINKS[id];
 
 /* ===== 3D tilt on glass cards ===== */
 document.addEventListener('pointermove', e => {
@@ -770,8 +833,6 @@ function showToast(m) {
     t.classList.add('show');
     clearTimeout(showToast._t); showToast._t = setTimeout(() => t.classList.remove('show'), 3000);
 }
-function showVerify() { $id('verification-screen').style.display = 'flex'; renderVerify(); startVAuto(); }
-function hideVerify() { $id('verification-screen').style.display = 'none'; stopVAuto(); }
 function openLink(url) {
     try { if (tg && tg.openTelegramLink && url.indexOf('https://t.me/') === 0) { tg.openTelegramLink(url); return; } } catch (e) {}
     try { if (tg && tg.openLink) { tg.openLink(url); return; } } catch (e) {}
@@ -779,60 +840,111 @@ function openLink(url) {
 }
 function openChannel(e, el) { e.preventDefault(); openLink(el.getAttribute('href')); return false; }
 
+/* =====================================================
+   JOIN CHANNELS (verification screen)
+   - Telegram channels: server asli membership check karta hai. User join karte hi
+     apne aap green tick (Done) aa jata hai. Join na kare to wahi 'Join' rehta hai.
+   - YouTube: Telegram se verify nahi ho sakta, isliye link kholne ke baad ~8 sec me Done.
+   key = server ke channel name ka hissa (server 'Official Updates Channel' /
+         'Official Payouts Channel' bhejta hai)
+   ===================================================== */
 const VCH = [
-    { id: 'c1', name: 'Official Channel', url: 'https://t.me/updatechanneluta', hint: 'updatechanneluta', icon: 'fa-solid fa-bullhorn', yt: false, req: 'Join required', ok: 'Joined', btn: 'Join' },
-    { id: 'yt', name: 'YouTube Channel', url: 'https://youtube.com/@cryptotech2.1?si=A6C0ifRC2he49Rpg', hint: 'youtube', icon: 'fa-brands fa-youtube', yt: true, req: 'Subscribe required', ok: 'Subscribed', btn: 'Subscribe' },
-    { id: 'c3', name: 'Community Channel', url: 'https://t.me/cryptotech16', hint: 'cryptotech16', icon: 'fa-solid fa-bullhorn', yt: false, req: 'Join required', ok: 'Joined', btn: 'Join' }
+    { id: 'c1', name: 'Official Channel', url: 'https://t.me/updatechanneluta', key: 'updates', icon: 'fa-solid fa-bullhorn', yt: false, req: 'Join required', wait: 'Waiting for you to join...', ok: 'Joined', btn: 'Join' },
+    { id: 'yt', name: 'YouTube Channel', url: 'https://youtube.com/@cryptotech2.1?si=FElubjfxP-rTFfTs', key: '', icon: 'fa-brands fa-youtube', yt: true, req: 'Subscribe required', wait: 'Verifying...', ok: 'Subscribed', btn: 'Subscribe' },
+    { id: 'c3', name: 'Payments Channel', url: 'https://t.me/freeappsairdrops', key: 'payouts', icon: 'fa-solid fa-bullhorn', yt: false, req: 'Join required', wait: 'Waiting for you to join...', ok: 'Joined', btn: 'Join' }
 ];
-const vSt = {}; VCH.forEach(c => { vSt[c.id] = { tapped: false, joined: false }; });
-let vTimer = null;
+const vSt = {}; VCH.forEach(c => { vSt[c.id] = { tapped: false, joined: false, at: 0 }; });
+let vTimer = null, vTickN = 0, vReady = null, vLast = 0, vSig = '';
 const VERIFY_LABEL = '<i class="fa-solid fa-circle-check"></i> Verify &amp; Continue';
+
+function vYtDone() {
+    vSt.yt.joined = true;
+    try { localStorage.setItem('ax_yt_' + userId, '1'); } catch (e) {}
+}
+function vRestoreYt() {
+    try { if (localStorage.getItem('ax_yt_' + userId)) vSt.yt.joined = true; } catch (e) {}
+}
 function renderVerify() {
+    const sig = VCH.map(c => (vSt[c.id].joined ? 'J' : vSt[c.id].tapped ? 'T' : 'N')).join('');
+    if (sig === vSig) return;     // kuch badla nahi: dobara draw nahi (animation na ruke)
+    vSig = sig;
     const n = VCH.filter(c => vSt[c.id].joined).length;
     $id('v-count').innerText = n + ' / ' + VCH.length + ' joined';
     $id('v-fill').style.width = (n / VCH.length * 100) + '%';
     $id('v-list').innerHTML = VCH.map(c => {
-        const j = vSt[c.id].joined;
+        const s = vSt[c.id], j = s.joined, w = !j && s.tapped;
+        const small = j ? c.ok : (w ? c.wait : c.req);
+        const cls = j ? 'ok' : (w ? 'wt' : 'req');
+        let btn;
+        if (j) btn = '<span class="vc-btn done"><i class="fa-solid fa-circle-check"></i> Done</span>';
+        else if (w && c.yt) btn = '<span class="vc-btn wait"><i class="fa-solid fa-circle-notch fa-spin"></i> Checking</span>';
+        else btn = '<button class="vc-btn join" onclick="vJoin(\'' + c.id + '\')"><i class="fa-solid fa-link"></i> ' + c.btn + '</button>';
         return '<div class="vc' + (j ? ' done' : '') + '"><div class="vc-ic' + (c.yt ? ' yt' : '') + '"><i class="' + c.icon + '"></i></div>' +
-            '<div class="vc-m"><b>' + c.name + '</b><small class="' + (j ? 'ok' : 'req') + '">' + (j ? c.ok : c.req) + '</small></div>' +
-            (j ? '<span class="vc-btn done"><i class="fa-solid fa-circle-check"></i> Done</span>'
-               : '<button class="vc-btn join" onclick="vJoin(\'' + c.id + '\')"><i class="fa-solid fa-link"></i> ' + c.btn + '</button>') + '</div>';
+            '<div class="vc-m"><b>' + c.name + '</b><small class="' + cls + '">' + small + '</small></div>' + btn + '</div>';
     }).join('');
 }
 function vJoin(id) {
     const c = VCH.find(x => x.id === id); if (!c) return;
-    vSt[id].tapped = true; vSt[id].at = Date.now(); openLink(c.url);
+    const s = vSt[id]; s.tapped = true; s.at = Date.now();
+    openLink(c.url);
+    renderVerify(); vStartPoll();
+}
+// server ne jo channels 'missing' bataye, unhe pending rakho; baqi sab ko Done
+function vApplyMissing(missing) {
+    const names = missing.map(m => String((m && (m.name || m.id)) || m).toLowerCase());
+    const hit = VCH.filter(c => !c.yt && names.some(n => n.indexOf(c.key) > -1));
+    VCH.forEach(c => { if (!c.yt) vSt[c.id].joined = hit.length ? hit.indexOf(c) < 0 : false; });
     renderVerify();
 }
-function vApplyMissing(missing) {
-    const norm = m => String((m && (m.name || m.id || m.url || m.username || m.channel)) || m).toLowerCase();
-    const isMiss = (c, i) => missing.some(m => { const x = norm(m); return x.indexOf(c.hint) > -1 || x === String(i + 1) || x.indexOf('channel ' + (i + 1)) > -1 || x === c.id || (c.yt && x.indexOf('yt') > -1); });
-    if (VCH.some((c, i) => isMiss(c, i))) {
-        VCH.forEach((c, i) => { const miss = isMiss(c, i); vSt[c.id].joined = c.yt ? (vSt[c.id].tapped && !miss) : !miss; });
-    } else {
-        let slots = VCH.length - missing.length;
-        VCH.forEach(c => { if (vSt[c.id].tapped && slots > 0) { vSt[c.id].joined = true; slots--; } else vSt[c.id].joined = false; });
-    }
-    renderVerify();
+function vMaybeFinish() {
+    if (!vReady) return;
+    if (VCH.some(c => !vSt[c.id].joined)) return;
+    const r = vReady; vReady = null; stopVAuto();
+    setState(r.data); hideVerify(); switchTab('home'); markSeen();
+    showToast(r.joinBonus ? 'Verified! Joining bonus +' + rwShort('join', 500000) + ' {BD} added' : 'Verification successful!');
 }
 async function vCheck(manual) {
     if (verifying) return;
-    if (!manual) return;   // sirf button dabane par check (auto check band)
     verifying = true;
-    const btn = $id('verify-btn'); if (manual) { btn.innerText = 'Checking...'; btn.disabled = true; }
+    const btn = $id('verify-btn');
+    if (manual) { btn.innerText = 'Checking...'; btn.disabled = true; }
     const r = await api('/api/verify', null, manual ? 2 : 0);
-    verifying = false; if (manual) { btn.innerHTML = VERIFY_LABEL; btn.disabled = false; }
+    verifying = false;
+    if (manual) { btn.innerHTML = VERIFY_LABEL; btn.disabled = false; }
+    if (manual && vSt.yt.tapped && !vSt.yt.joined) vYtDone();
     if (r.ok) {
-        VCH.forEach(c => { vSt[c.id].joined = true; }); renderVerify();
-        setState(r.data); hideVerify(); switchTab('home'); markSeen();
-        showToast(r.joinBonus ? 'Verified! Joining bonus +' + rwShort('join', 500000) + ' {BD} added' : 'Verification successful!');
+        VCH.forEach(c => { if (!c.yt) vSt[c.id].joined = true; });
+        vReady = r; renderVerify();
+        if (!vSt.yt.joined) { if (manual) showToast('Almost done! Tap Subscribe on the YouTube channel.'); return; }
+        vMaybeFinish();
         return;
     }
-    showToast(r.missing && r.missing.length ? 'Must join all channels and tap Check again.' : (r.error || 'Verification failed'));
+    if (r.missing && r.missing.length) {
+        vApplyMissing(r.missing);
+        if (manual) showToast('Please join: ' + r.missing.join(', '));
+        return;
+    }
+    if (manual) showToast(r.error || 'Verification failed');
 }
 function checkVerification(manual) { return vCheck(manual !== false); }
-function startVAuto() { stopVAuto(); }   // auto check band: user khud 'Verify' dabata hai
+function vOnReturn() { if ($id('verification-screen').style.display === 'flex') vCheck(false); }
+async function vTick() {
+    if ($id('verification-screen').style.display === 'none') { stopVAuto(); return; }
+    const y = vSt.yt;
+    if (y.tapped && !y.joined && Date.now() - y.at >= 8000) { vYtDone(); renderVerify(); vMaybeFinish(); }
+    vTickN++;
+    const pendingTg = VCH.some(c => !c.yt && vSt[c.id].tapped && !vSt[c.id].joined);
+    if (pendingTg && vTickN % 3 === 0) vCheck(false);
+}
+function vStartPoll() { if (!vTimer) { vTickN = 0; vTimer = setInterval(vTick, 1000); } }
 function stopVAuto() { if (vTimer) { clearInterval(vTimer); vTimer = null; } }
+function showVerify() {
+    $id('verification-screen').style.display = 'flex';
+    vRestoreYt(); renderVerify();
+    if (Date.now() - vLast > 3000) { vLast = Date.now(); vCheck(false); }   // pehle se joined channels par tick
+    vStartPoll();
+}
+function hideVerify() { $id('verification-screen').style.display = 'none'; stopVAuto(); }
 
 /* ===== STARTUP ANIMATION ===== */
 function runIntro(apiPromise) {
@@ -953,14 +1065,16 @@ const devPromise = axDevice()
     .catch(() => DEVICE);
 
 function showLock(title, msg, tag) {
-    BLOCKED = true;
+    BLOCKED = true; clearInterval(ldT);
     ['ax-loader', 'splash-screen', 'verification-screen'].forEach(id => { const e = $id(id); if (e) e.style.display = 'none'; });
     const b = $id('blocked-screen'); b.querySelector('h2').innerText = title; b.querySelector('p').innerText = msg; b.querySelector('span').innerText = tag || 'ACCESS DENIED'; b.style.display = 'flex';
 }
 function showRetry(msg) {
+    clearInterval(ldT);
     const l = $id('ax-loader'); if (!l) { showToast(msg); return; }
-    l.style.display = 'flex';
-    l.innerHTML = '<p style="text-align:center;padding:0 24px;color:#d6365c">' + hx(msg) + '</p><button class="b3d" style="width:auto;padding:14px 34px" onclick="location.reload()">Try again</button>';
+    l.style.display = 'flex'; l.classList.remove('hide'); l.classList.add('err');
+    $id('ld-msg').innerText = msg; $id('ld-pct').innerText = '!';
+    $id('ld-retry').style.display = 'inline-flex';
 }
 
 // Telegram ke bahar / purani session / fake launch ko roko (server bhi initData ka HMAC check karta hai)
@@ -982,7 +1096,7 @@ async function startApp() {
     if (BLOCKED) return;
     if (r.banned) { showLock('Account banned', 'Your account is banned.', 'BANNED'); return; }
     if (!r.ok) { showRetry(r.error || 'Server error'); return; }
-    const loader = $id('ax-loader'); if (loader) loader.style.display = 'none';
+    await ldFinish();
     const splash = $id('splash-screen');
     if (!seen && !r.data.isVerified) {
         splash.style.display = 'block';
@@ -1068,7 +1182,8 @@ async function flushTaps() {
     if (tapInfo().done > d0) showToast('Line completed! +' + fmtP(rwVal('line', ROUND_REWARD)) + ' {BD} earned');
     if (pending > 0) { const t = tapInfo(); if (pending >= FLUSH_EVERY || lineTotal(t) >= t.target) flushTaps(); else flushT = setTimeout(flushTaps, 800); }
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) flushTaps(); else refreshMe(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushTaps(); else { refreshMe(true); vOnReturn(); } });
+try { if (tg && tg.onEvent) tg.onEvent('activated', vOnReturn); } catch (e) {}
 
 function renderTap() {
     if (!S) return;
@@ -1109,7 +1224,7 @@ function updateTaskButtons() {
     Object.keys(TASK_BTN).forEach(id => {
         const b = $id(TASK_BTN[id]); const pend = S && S.proof ? S.proof.task : null; let text, cls;
         if (S && S.tasks && S.tasks[id]) { text = 'Claimed'; cls = 'b3d sm off'; }
-        else if (id === 'tg2' || id === 'tg3') { text = taskState[id] === 'CHECK' ? 'Check' : 'Start'; cls = taskState[id] === 'CHECK' ? 'b3d sm' : 'b3d sm cy'; }
+        else if (id === 'tg2') { text = taskState[id] === 'CHECK' ? 'Check' : 'Start'; cls = taskState[id] === 'CHECK' ? 'b3d sm' : 'b3d sm cy'; }
         else if (pend === id) { text = 'Claim'; cls = 'b3d sm'; }
         else if (pend) { text = 'Locked'; cls = 'b3d sm off'; }
         else if (taskState[id] === 'OPEN') { text = 'Submit'; cls = 'b3d sm vi'; }
@@ -1305,7 +1420,7 @@ async function watchAd(i) {
 
 /* ===== ACTIVITY HISTORY ===== */
 const ACT_META = { wd: ['fa-sack-dollar', '#19b97a', 'Withdraw'], ref: ['fa-user-plus', '#8a5bff', 'Referrals'], task: ['fa-list-check', '#0891b2', 'Tasks'], ad: ['fa-circle-play', '#ff4fa3', 'Ads'], tap: ['fa-hand-pointer', '#e08a00', 'Taps'] };
-const TASK_NAMES = { tg2: 'Join Telegram', tg3: 'Join VIP Channel', yt1: 'YouTube 1', yt2: 'YouTube 2' };
+const TASK_NAMES = { tg2: 'Join Telegram Channel', yt1: 'Subscribe YouTube 1', yt2: 'Subscribe YouTube 2' };
 let actFilter = 'all';
 function buildActivities() {
     const out = [];
@@ -1334,6 +1449,7 @@ function setActFilter(k) { actFilter = k; renderActivity(); }
 function openActivity() { actFilter = 'all'; renderActivity(); $id('act-modal').classList.add('show'); refreshMe(); }
 function closeActivity() { $id('act-modal').classList.remove('show'); }
 
+ldStart();
 startApp();
 </script>
 </body>
