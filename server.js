@@ -187,6 +187,8 @@ const PendingClaim = mongoose.model('PendingClaim', new mongoose.Schema({
     createdAt: { type: Number, default: Date.now }
 }));
 
+let sec;   // security-v3 module (neeche install hota hai)
+
 // ---------- MULTIPLE ACCOUNT DETECTION (1 device = 1 account) ----------
 const DEVICE_LOCK = true;   // false = detection band
 const FP_LOCK = true;       // phone fingerprint se bhi block. Galat block par admin "Allow Device" use kare.
@@ -454,6 +456,7 @@ async function auth(req, res, next) {
             }
         }
 
+        sec.uaCheck(id, req);   // bot / script User-Agent signal
         req.user = user;
         next();
     } catch (e) {
@@ -479,7 +482,7 @@ function cleanReferrals(list) {
             id: String(id),
             date: r.date || r.createdAt || r.time || null,
             bonus: Number.isFinite(bonus) && bonus > 0 ? bonus : fromMicro(REF_BONUS),
-            status: 'COMPLETED'
+            status: String(r.status || 'COMPLETED').toUpperCase()
         };
     }).filter(Boolean);
 }
@@ -551,7 +554,7 @@ async function userView(u) {
     team.forEach(t => {
         seen.add(t.id);
         const r = paid.get(t.id);
-        list.push({ id: t.id, date: r ? r.date : t.createdAt, bonus: r ? r.bonus : 0, status: 'COMPLETED' });
+        list.push({ id: t.id, date: r ? r.date : t.createdAt, bonus: r ? r.bonus : 0, status: r ? r.status : 'PENDING' });
     });
     paid.forEach((r, id) => { if (!seen.has(id)) list.push(r); });
     view.referrals = list;
@@ -587,50 +590,43 @@ async function creditReferral(userId) {
     if (!u || !u.isVerified || !u.referredBy || u.referredBy === u.id) return false;
     const refId = u.referredBy;
 
-    // Referrer ki referrals field array na ho to [] bana do (purana data)
     await User.collection.updateOne(
         { id: refId, referrals: { $not: { $type: 'array' } } },
         { $set: { referrals: [] } }
     );
-
     const refDoc = await User.findOne({ id: refId }, { referrals: 1 }).lean();
     if (!refDoc) return false;
-    const inList = (Array.isArray(refDoc.referrals) ? refDoc.referrals : [])
-        .some(r => r && String(r.id) === u.id);
+    const inList = (Array.isArray(refDoc.referrals) ? refDoc.referrals : []).some(r => r && String(r.id) === u.id);
     if (inList) {
         if (!u.refCredited) await User.updateOne({ id: u.id }, { $set: { refCredited: true } });
         return false;
     }
 
-    // atomic claim: sirf ek request credit kar sakti hai
-    const claim = await User.findOneAndUpdate(
-        { id: u.id, refCredited: { $ne: true } },
-        { $set: { refCredited: true } }
-    );
+    const claim = await User.findOneAndUpdate({ id: u.id, refCredited: { $ne: true } }, { $set: { refCredited: true } });
     if (!claim) return false;
 
+    let queued = false;
     try {
-        const ref = await User.findOneAndUpdate({ id: refId }, {
-            $inc: { balance: REF_BONUS },
-            $push: { referrals: { id: u.id, date: new Date().toISOString(), bonus: fromMicro(REF_BONUS), status: 'COMPLETED' } }
-        }, { new: true });
-        if (!ref) throw new Error('referrer not found');
-
-        console.log(`✅ Referral credited: ${u.id} -> ${ref.id}`);
-
-        sendMsg(ref.id,
-            `🎉 <b>New Referral Joined!</b>\n\n` +
-            `👥 A new user has successfully joined through your referral link.\n\n` +
-            `💰 <b>${fmtD(REF_BONUS)} ${COIN.toUpperCase()}</b> has been added to your balance!\n\n` +
-            `🚀 Keep inviting friends and earn more Baby Doge!`
-        ).then(r => { if (!r.ok) console.log('Referral notify failed:', r.description || ''); });
-
-        return true;
+        queued = await sec.createPendingRef(refId, u.id);
     } catch (e) {
-        // rollback: agli baar dobara try ho sake
         await User.updateOne({ id: u.id }, { $set: { refCredited: false } });
         throw e;
     }
+    if (!queued) return false;
+
+    await User.updateOne({ id: refId }, {
+        $push: { referrals: { id: u.id, date: new Date().toISOString(), bonus: fromMicro(REF_BONUS), status: 'PENDING' } }
+    });
+    console.log(`⏳ Referral queued (pending): ${u.id} -> ${refId}`);
+    const rc = sec.cfg().ref;
+    const rule = rc.holdEnabled
+        ? `after a short automatic security check (your friend must be ${rc.minAgeHours}+ hours old and watch ${rc.minAds} ads)`
+        : 'within a few minutes';
+    sendMsg(refId,
+        `🎉 <b>New Referral Joined!</b>\n\n` +
+        `💰 Your reward of <b>${fmtD(REF_BONUS)} ${COIN.toUpperCase()}</b> is now <b>pending</b> and will be added to your balance ${rule}.`
+    ).then(r => { if (!r.ok) console.log('Referral notify failed:', r.description || ''); });
+    return true;
 }
 
 // Referrer ke purane verified friends jinka bonus reh gaya ho, unhe ek baar credit karo (idempotent)
@@ -852,8 +848,11 @@ app.post('/api/ad/start', auth, wrap(async (req, res) => {
         if (wait > 0) return res.json({ ok: false, error: 'Please wait ' + Math.ceil(wait / 1000) + 's for the next ad.' });
     }
 
+    const adErr = await sec.adGate(u, req);
+    if (adErr) return res.json({ ok: false, error: adErr });
     const tok = crypto.randomBytes(16).toString('hex');
     await User.updateOne({ id: u.id }, { $set: { adTok: tok, adTokAt: now } });
+    await sec.adStart(u.id, tok, req);
     res.json({ ok: true, token: tok, reward: AD_REWARD / U, minWatch: AD_MIN_WATCH_MS });
 }));
 
@@ -861,6 +860,7 @@ app.post('/api/ad/claim', auth, wrap(async (req, res) => {
     const u = req.user;
     const tok = String(req.body.token || '');
     if (!tok || tok.length > 64) return res.json({ ok: false, error: 'Invalid ad session.' });
+    if (await sec.isFrozen(u.id)) return res.json({ ok: false, error: 'Your account is under a routine security review. Your balance is safe.' });
     const guard = await telegramGuard(u);
     if (guard) return res.json({ ok: false, error: guard });
 
@@ -892,6 +892,8 @@ app.post('/api/ad/claim', auth, wrap(async (req, res) => {
         }
         return res.json({ ok: false, error: msg });
     }
+
+    await sec.adClaimed(u.id, tok, req, now - (Number(done.adTokAt) || now));
 
     // NEW: Ads page ka har verified ad = +1 Weekly Contest point.
     // Reward pehle hi credit ho chuka hai, isliye contest point fail ho to bhi reward par asar nahi.
@@ -1026,6 +1028,9 @@ app.post('/api/withdraw', auth, wrap(async (req, res) => {
     // Last used wallet sirf admin ki info ke liye save hota hai (koi restriction nahi).
     try { await User.updateOne({ id: u.id }, { $set: { wallet: address.toLowerCase() } }); } catch (e) { /* ignore */ }
 
+    const wdBlock = await sec.withdrawGate(u, req, address);
+    if (wdBlock) return res.json({ ok: false, error: wdBlock });
+
     const reqId = 'wd_' + crypto.randomBytes(6).toString('hex');
 
     try {
@@ -1091,6 +1096,12 @@ async function markPaid(pr, txHash) {
 }
 
 async function resolveWithdraw(reqId, approve) {
+    if (approve) {
+        const peek = await PendingRequest.findOne({ reqId: String(reqId) }).lean();
+        if (peek && await sec.isFrozen(peek.userId)) {
+            return { ok: false, message: 'User is FROZEN by security. Check Security Center and Unfreeze first, or press Reject (refund).' };
+        }
+    }
     const pr = await PendingRequest.findOneAndDelete({ reqId: String(reqId) });
     if (!pr) return { ok: false, message: 'Request already handled / not found' };
 
@@ -1162,6 +1173,8 @@ app.post('/api/webhook', async (req, res) => {
                 ];
                 // Image/GIF + welcome text + buttons
                 await sendWelcome(chatId, { inline_keyboard: kb });
+            } else if (/^\/(privacy|resetdevice)(@\w+)?(\s|$)/i.test(text)) {
+                await sec.botCommand(chatId, text);
             } else if (text === '/admin' && chatId === ADMIN_ID) {
                 await sendMsg(chatId, '👑 <b>$Baby Doge Global 🌎 Admin</b>',
                     PUBLIC_URL ? { inline_keyboard: [[{ text: '🔐 Admin Login Panel', url: `${PUBLIC_URL}/admin/login` }]] } : undefined);
@@ -1974,6 +1987,436 @@ try{const r=await fetch('/admin/contest/reset',{method:'POST',headers:{'Content-
 location.reload()});
 </script></body></html>`);
 }));
+
+// ==================== SECURITY V3 (inline, security-v3.js ka content) ====================
+// security-v3.js  (Phase 1 + Phase 2)
+// Ye file server.js ke saath SAME folder me honi chahiye.
+// server.js me: const sec = require('./security-v3')({...}) (sirf ek baar, app.listen se pehle)
+//
+// Kya karta hai:
+//  - Risk score (LOW 0-24, MEDIUM 25-49, HIGH 50-100) signals se banta hai (7 din ka window)
+//  - Ad: hourly limit, session record, automation/timing signals
+//  - Withdraw: frozen / MEDIUM-HIGH risk = hold (balance safe), burst + duplicate wallet signals
+//  - Referral: reward PENDING queue me jata hai, 12 ghante + friend ke ads + device/wallet/risk checks ke baad release
+//  - Security Center: /admin/sec3 , user report: /admin/sec3/user?id=...
+//
+// Kya ABHI NAHI karta (honestly):
+//  - Monetag postback verification (Direct Link ads me verified completion callback nahi hota).
+//    Iske liye CFG.ads.requirePostback abhi false hai. Postback endpoint Phase 3 me.
+//  - Koi bhi ek signal akela ban nahi karta. HIGH par sirf FREEZE hota hai (admin Unfreeze kar sakta hai).
+
+
+const CFG = {
+    ref: { holdEnabled: true, minAgeHours: 12, minAds: 3 },   // referral reward release ki shartein
+    ads: { maxPerHour: 60, requirePostback: false },           // requirePostback: Phase 3 se pehle false hi rakhein
+    risk: { medium: 25, high: 50 },
+    wd: { maxPer24h: 3 }                                      // 24 ghante me itne withdraw requests ke baad BURST signal
+};
+
+// Signal ke weight (score). Ek signal baar baar aaye to max 3 gunaa count hota hai.
+const W = {
+    DUP_DEVICE: 30, SAME_DEVICE_REF: 30, AUTOMATION_UA: 20, NO_USER_AGENT: 5, MACHINE_TIMING: 20,
+    EARLY_CLAIM: 10, INVALID_SESSION: 10, AD_HOURLY_LIMIT: 15, WD_BURST: 15, DUP_WALLET: 15
+};
+
+const REVIEW_MSG = 'Your account is under a routine security review. Your balance is safe. Please contact support if this takes long.';
+const WD_HOLD_MSG = 'Your withdrawal is held for a routine security review. Your balance is safe. Please contact support if this takes long.';
+const BOT_UA = /(headless|phantomjs|selenium|puppeteer|playwright|python-requests|python-urllib|aiohttp|httpx|curl\/|wget\/|axios\/|node-fetch|undici|go-http-client|okhttp|postman|insomnia|scrapy)/i;
+
+const installSecurityV3 = function (d) {
+    const { app, User, Device, sendMsg, esc, fmtD, COIN, REF_BONUS, normIp, ADMIN_ID, checkAdmin, wrap } = d;
+
+    // ---------- MODELS ----------
+    const logSchema = new mongoose.Schema({
+        userId: { type: String, default: '' },
+        type: { type: String, default: '' },
+        action: { type: String, default: 'LOG' },          // LOG | CLEARED (admin ne false positive mark kiya) | FREEZE | ...
+        reason: { type: String, default: '' },
+        weight: { type: Number, default: 0 },
+        ip: { type: String, default: '' },
+        at: { type: Number, default: Date.now },
+        createdAt: { type: Date, default: Date.now, expires: 90 * 24 * 3600 }   // 90 din baad apne aap delete
+    });
+    logSchema.index({ userId: 1, at: -1 });
+    logSchema.index({ type: 1, at: -1 });
+    const SecurityLog = mongoose.models.SecurityLog || mongoose.model('SecurityLog', logSchema);
+
+    const adSchema = new mongoose.Schema({
+        token: { type: String, required: true, unique: true },
+        userId: { type: String, required: true, index: true },
+        status: { type: String, default: 'OPEN' },          // OPEN | CLAIMED | EXPIRED
+        startedAt: { type: Number, default: Date.now },
+        claimedAt: { type: Number, default: 0 },
+        ip: { type: String, default: '' },
+        createdAt: { type: Date, default: Date.now, expires: 30 * 24 * 3600 }
+    });
+    const AdSession = mongoose.models.AdSession || mongoose.model('AdSession', adSchema);
+
+    // Referral reward ka queue. refereeId unique => ek friend ka reward do baar nahi.
+    const refSchema = new mongoose.Schema({
+        refereeId: { type: String, required: true, unique: true },
+        referrerId: { type: String, required: true, index: true },
+        status: { type: String, default: 'PENDING' },       // PENDING | RELEASED | REJECTED (kabhi delete nahi)
+        createdAt: { type: Number, default: Date.now },
+        releasedAt: { type: Number, default: 0 },
+        reason: { type: String, default: '' }
+    });
+    const RefReward = mongoose.models.RefReward || mongoose.model('RefReward', refSchema);
+
+    // ---------- HELPERS ----------
+    const throttle = new Map();
+    function once(key, ms) {
+        const n = Date.now();
+        if (throttle.size > 20000) throttle.clear();
+        if (n - (throttle.get(key) || 0) < ms) return false;
+        throttle.set(key, n);
+        return true;
+    }
+    async function secLog(userId, type, o = {}) {
+        try {
+            await SecurityLog.create({
+                userId: String(userId || ''), type: String(type), action: String(o.action || 'LOG'),
+                reason: String(o.reason || '').slice(0, 200), weight: W[type] || 0,
+                ip: String(o.ip || ''), at: Date.now()
+            });
+        } catch (e) { console.log('secLog error:', e.message); }
+    }
+    // Ek hi signal ko bar bar log na karein (throttle)
+    function sig(userId, type, req, reason, ms) {
+        if (!once(type + ':' + userId, ms)) return;
+        secLog(userId, type, { reason, ip: normIp(req && req.ip) });
+    }
+    function notifyAdmin(text) {
+        sendMsg(ADMIN_ID, text).catch(() => {});
+    }
+
+    // ---------- RISK ENGINE ----------
+    async function riskOf(userId) {
+        const id = String(userId);
+        const since = Date.now() - 7 * 864e5;
+        const rows = await SecurityLog.aggregate([
+            { $match: { userId: id, at: { $gt: since }, action: { $ne: 'CLEARED' } } },
+            { $group: { _id: '$type', n: { $sum: 1 } } }
+        ]);
+        let score = 0;
+        const signals = [];
+        for (const r of rows) {
+            const w = W[r._id] || 0;
+            if (!w) continue;
+            const pts = w * Math.min(r.n, 3);
+            score += pts;
+            signals.push({ type: r._id, count: r.n, points: pts });
+        }
+        const u = await User.findOne({ id }, { fraudFreeze: 1 }).lean();
+        if (u && u.fraudFreeze) score = Math.max(score, CFG.risk.high);
+        score = Math.min(100, score);
+        const level = score >= CFG.risk.high ? 'HIGH' : score >= CFG.risk.medium ? 'MEDIUM' : 'LOW';
+        return { score, level, signals };
+    }
+
+    // HIGH risk = auto FREEZE (balance safe, admin unfreeze kar sakta hai). Permanent ban nahi.
+    async function autoFreezeIfHigh(userId, r) {
+        if (r.level !== 'HIGH') return;
+        const res = await User.updateOne(
+            { id: String(userId), fraudFreeze: { $ne: true } },
+            { $set: { fraudFreeze: true, fraudFreezeAt: Date.now(), fraudFreezeReason: 'AUTO: risk ' + r.score, secStatus: 'HIGH' } }
+        );
+        if (res.modifiedCount) {
+            await secLog(userId, 'AUTO_FREEZE', { action: 'FREEZE', reason: 'score ' + r.score });
+            notifyAdmin(`🛡 Auto-freeze: user ${userId}\nRisk: HIGH (${r.score})\nSignals: ${r.signals.map(s => s.type).join(', ') || '-'}\nSecurity Center: /admin/sec3/user?id=${userId}`);
+        }
+    }
+
+    // ---------- SIGNALS ----------
+    function uaCheck(userId, req) {
+        const ua = String((req && req.headers && req.headers['user-agent']) || '');
+        if (!ua) return sig(userId, 'NO_USER_AGENT', req, '', 10 * 60e3);
+        if (BOT_UA.test(ua)) return sig(userId, 'AUTOMATION_UA', req, ua.slice(0, 120), 10 * 60e3);
+    }
+
+    async function isFrozen(userId) {
+        const u = await User.findOne({ id: String(userId) }, { fraudFreeze: 1 }).lean();
+        return !!(u && u.fraudFreeze);
+    }
+
+    // ---------- AD ----------
+    // Ad start se pehle: frozen? hourly limit?  Error string lautata hai (null = theek)
+    async function adGate(user, req) {
+        if (user.fraudFreeze) return REVIEW_MSG;
+        const n = await AdSession.countDocuments({ userId: String(user.id), status: 'CLAIMED', claimedAt: { $gt: Date.now() - 3600e3 } });
+        if (n >= CFG.ads.maxPerHour) {
+            sig(user.id, 'AD_HOURLY_LIMIT', req, n + ' claims in 1h', 5 * 60e3);
+            return 'Ad limit reached for this hour. Please try again later.';
+        }
+        return null;
+    }
+
+    async function adStart(userId, token, req) {
+        await AdSession.updateMany({ userId: String(userId), status: 'OPEN' }, { $set: { status: 'EXPIRED' } });
+        await AdSession.create({ token, userId: String(userId), startedAt: Date.now(), ip: normIp(req && req.ip) });
+    }
+
+    const adTimes = new Map();
+    async function adClaimed(userId, token, req, watchedMs) {
+        const id = String(userId);
+        await AdSession.updateOne({ token, userId: id, status: 'OPEN' }, { $set: { status: 'CLAIMED', claimedAt: Date.now() } });
+
+        // Timing signal: har claim ka waqt bilkul ek jaisa ho (auto-clicker) to flag
+        if (adTimes.size > 20000) adTimes.clear();
+        const a = adTimes.get(id) || [];
+        if (Number.isFinite(watchedMs) && watchedMs > 0) a.push(watchedMs);
+        if (a.length > 15) a.shift();
+        adTimes.set(id, a);
+        if (a.length >= 12) {
+            const m = a.reduce((x, y) => x + y, 0) / a.length;
+            const sd = Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / a.length);
+            if (sd < 250) sig(id, 'MACHINE_TIMING', req, 'sd=' + Math.round(sd) + 'ms n=' + a.length, 60 * 60e3);
+        }
+        await autoFreezeIfHigh(id, await riskOf(id));
+    }
+
+    // ---------- WITHDRAW ----------
+    // user = auth wala user (withdraw se pehle ka), address = naya wallet jo request me aaya
+    async function withdrawGate(user, req, address) {
+        const id = String(user.id);
+        if (user.fraudFreeze) return REVIEW_MSG;
+
+        const since = Date.now() - 864e5;
+        const recent = (Array.isArray(user.withdrawals) ? user.withdrawals : []).filter(w => w && Date.parse(w.date) > since).length;
+        if (recent >= CFG.wd.maxPer24h) sig(id, 'WD_BURST', req, recent + ' requests in 24h', 60 * 60e3);
+
+        const wl = String(address || user.wallet || '').toLowerCase();
+        if (wl) {
+            const others = await User.countDocuments({ wallet: wl, id: { $ne: id } });
+            if (others > 0) sig(id, 'DUP_WALLET', req, 'wallet shared with ' + others + ' other account(s)', 6 * 60 * 60e3);
+        }
+
+        const r = await riskOf(id);
+        await autoFreezeIfHigh(id, r);
+        if (r.level === 'LOW') return null;
+        return WD_HOLD_MSG;   // MEDIUM / HIGH: request nahi banti, balance nahi katta
+    }
+
+    // ---------- REFERRAL QUEUE ----------
+    // true = naya pending reward bana, false = pehle se queue me hai
+    async function createPendingRef(refId, refereeId) {
+        try {
+            await RefReward.create({ refereeId: String(refereeId), referrerId: String(refId), status: 'PENDING', createdAt: Date.now() });
+            return true;
+        } catch (e) {
+            if (e && e.code === 11000) return false;
+            throw e;
+        }
+    }
+
+    async function sameDevice(a, b) {
+        const da = await Device.find({ userId: String(a) }, { fp: 1, fp2: 1 }).lean();
+        if (!da.length) return false;
+        const db = await Device.find({ userId: String(b) }, { fp: 1, fp2: 1 }).lean();
+        return db.some(y => y.fp && da.some(x => x.fp === y.fp && x.fp2 === y.fp2));
+    }
+
+    // RELEASE = pass, HOLD = abhi nahi (baad me dobara check), REJECT = reward nahi (record rehta hai)
+    async function qualify(r) {
+        if (String(r.referrerId) === String(r.refereeId)) return { action: 'REJECT', reason: 'self referral' };
+        const [ref, fr] = await Promise.all([
+            User.findOne({ id: String(r.referrerId) }, { isBanned: 1, fraudFreeze: 1, wallet: 1 }).lean(),
+            User.findOne({ id: String(r.refereeId) }, { isBanned: 1, fraudFreeze: 1, wallet: 1, createdAt: 1, adsWatched: 1 }).lean()
+        ]);
+        if (!ref || !fr) return { action: 'REJECT', reason: 'account missing' };
+        if (fr.isBanned || fr.fraudFreeze) return { action: 'REJECT', reason: 'friend banned or frozen' };
+        if (ref.isBanned) return { action: 'REJECT', reason: 'referrer banned' };
+        if (ref.fraudFreeze) return { action: 'HOLD', reason: 'referrer under review' };
+        if (fr.wallet && ref.wallet && fr.wallet === ref.wallet) return { action: 'REJECT', reason: 'same wallet as referrer' };
+        if (await sameDevice(r.referrerId, r.refereeId)) return { action: 'REJECT', reason: 'same device as referrer' };
+
+        if (CFG.ref.holdEnabled) {
+            const minAgeMs = CFG.ref.minAgeHours * 3600e3;
+            if (Number(fr.createdAt) && Date.now() - Number(fr.createdAt) < minAgeMs) return { action: 'HOLD', reason: 'friend account too new' };
+            if ((Number(fr.adsWatched) || 0) < CFG.ref.minAds) return { action: 'HOLD', reason: 'friend watched fewer than ' + CFG.ref.minAds + ' ads' };
+        }
+
+        const rf = await riskOf(r.refereeId);
+        if (rf.level === 'HIGH') return { action: 'REJECT', reason: 'friend high risk (' + rf.score + ')' };
+        if (rf.level === 'MEDIUM') return { action: 'HOLD', reason: 'friend medium risk (' + rf.score + ')' };
+        return { action: 'RELEASE', reason: 'ok' };
+    }
+
+    async function releaseOne(r) {
+        const upd = await RefReward.updateOne({ _id: r._id, status: 'PENDING' }, { $set: { status: 'RELEASED', releasedAt: Date.now(), reason: 'released' } });
+        if (upd.modifiedCount !== 1) return false;   // double release nahi hoga
+        await User.updateOne({ id: String(r.referrerId) }, { $inc: { balance: REF_BONUS } });
+        await User.updateOne({ id: String(r.referrerId), 'referrals.id': String(r.refereeId) }, { $set: { 'referrals.$.status': 'COMPLETED' } });
+        sendMsg(r.referrerId,
+            `✅ <b>Referral reward released!</b>\n\n💰 <b>${fmtD(REF_BONUS)} ${COIN}</b> has been added to your balance.`
+        ).catch(() => {});
+        return true;
+    }
+
+    async function runRelease() {
+        const rows = await RefReward.find({ status: 'PENDING' }).sort({ createdAt: 1 }).limit(100).lean();
+        for (const r of rows) {
+            try {
+                const q = await qualify(r);
+                if (q.action === 'HOLD') continue;
+                if (q.action === 'REJECT') {
+                    await RefReward.updateOne({ _id: r._id, status: 'PENDING' }, { $set: { status: 'REJECTED', reason: q.reason } });
+                    await secLog(r.referrerId, 'REF_REJECTED', { reason: q.reason + ' (friend ' + r.refereeId + ')' });
+                    continue;
+                }
+                await releaseOne(r);
+            } catch (e) { console.log('ref release error:', e.message); }
+        }
+    }
+    setInterval(() => { runRelease().catch(e => console.log('ref loop error:', e.message)); }, 10 * 60 * 1000).unref();
+    setTimeout(() => { runRelease().catch(() => {}); }, 60 * 1000).unref();
+
+    // ---------- ADMIN ACTIONS ----------
+    async function setFreeze(userId, on, reason) {
+        await User.updateOne({ id: String(userId) }, { $set: {
+            fraudFreeze: !!on, fraudFreezeAt: on ? Date.now() : 0,
+            fraudFreezeReason: on ? String(reason || 'manual').slice(0, 120) : '', secStatus: on ? 'FROZEN' : ''
+        } });
+        await secLog(userId, on ? 'ADMIN_FREEZE' : 'ADMIN_UNFREEZE', { action: on ? 'FREEZE' : 'UNFREEZE', reason: String(reason || '').slice(0, 120) });
+    }
+
+    const page = (title, body) => `<!DOCTYPE html><html><head><title>${esc(title)}</title><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>
+body{background:#05080f;color:#f3f4f6;font-family:'Segoe UI',sans-serif;margin:0;padding:16px}h1{color:#f59e0b;font-size:20px;margin:0 0 10px}h3{color:#19f5a5;font-size:15px;margin:0 0 10px}a{color:#19f5a5}
+.card{background:#0c121d;border:1px solid #1d2a40;border-radius:12px;padding:14px;margin-bottom:14px;overflow-x:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.st{background:#0c121d;border:1px solid #1d2a40;border-radius:12px;padding:12px}.st small{color:#7e8ba3;font-size:11px;text-transform:uppercase}.st div{font-size:20px;font-weight:bold;margin-top:4px;color:#19f5a5}
+table{width:100%;border-collapse:collapse}th,td{padding:7px;text-align:left;border-bottom:1px solid #1d2a40;font-size:12px;word-break:break-all}th{color:#7e8ba3}
+.b{background:#19f5a5;color:#031410;border:none;font-weight:bold;padding:9px 12px;border-radius:8px;cursor:pointer;margin:3px}.r{background:#ef4444;color:#fff}.y{background:#f59e0b;color:#111}.lv-HIGH{color:#ef4444;font-weight:bold}.lv-MEDIUM{color:#f59e0b;font-weight:bold}.lv-LOW{color:#19f5a5;font-weight:bold}
+</style></head><body>${body}</body></html>`;
+
+    app.get('/admin/sec3', checkAdmin, wrap(async (req, res) => {
+        const since = Date.now() - 864e5;
+        const [byType, suspiciousIds, frozen, pendingRefs, recent] = await Promise.all([
+            SecurityLog.aggregate([{ $match: { at: { $gt: since } } }, { $group: { _id: '$type', n: { $sum: 1 } } }, { $sort: { n: -1 } }]),
+            SecurityLog.distinct('userId', { weight: { $gt: 0 }, at: { $gt: since }, action: { $ne: 'CLEARED' } }),
+            User.find({ fraudFreeze: true }, { id: 1, username: 1, fraudFreezeReason: 1, fraudFreezeAt: 1 }).limit(50).lean(),
+            RefReward.countDocuments({ status: 'PENDING' }),
+            SecurityLog.find({ weight: { $gt: 0 } }).sort({ at: -1 }).limit(60).lean()
+        ]);
+        const dt = ms => ms ? new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '-';
+        const body = `
+<h1>🛡 Security Center</h1>
+<p><a href="/admin/dashboard">← Dashboard</a> | <a href="/admin/security">Bot log</a></p>
+<div class="grid">
+  <div class="st"><small>Suspicious accounts (24h)</small><div>${suspiciousIds.length}</div></div>
+  <div class="st"><small>Frozen accounts</small><div>${frozen.length}</div></div>
+  <div class="st"><small>Pending referral rewards</small><div>${pendingRefs}</div></div>
+  <div class="st"><small>Signals (24h)</small><div>${byType.reduce((t, x) => t + x.n, 0)}</div></div>
+</div>
+<div class="card"><h3>Signals by type (24h)</h3><table><tr><th>Type</th><th>Count</th></tr>${byType.map(x => `<tr><td>${esc(x._id)}</td><td>${x.n}</td></tr>`).join('') || '<tr><td colspan="2">nothing yet</td></tr>'}</table></div>
+<div class="card"><h3>Frozen accounts</h3><table><tr><th>User</th><th>Reason</th><th>Since</th></tr>${frozen.map(u => `<tr><td><a href="/admin/sec3/user?id=${esc(u.id)}">${esc(u.username || '')} (${esc(u.id)})</a></td><td>${esc(u.fraudFreezeReason || '')}</td><td>${dt(u.fraudFreezeAt)}</td></tr>`).join('') || '<tr><td colspan="3">none</td></tr>'}</table></div>
+<div class="card"><h3>Recent signals</h3><table><tr><th>When</th><th>User</th><th>Type</th><th>Weight</th><th>IP</th><th>Reason</th></tr>${recent.map(l => `<tr><td>${dt(l.at)}</td><td><a href="/admin/sec3/user?id=${esc(l.userId)}">${esc(l.userId)}</a></td><td>${esc(l.type)}</td><td>${l.weight}</td><td>${esc(l.ip || '')}</td><td>${esc(l.reason || '')}</td></tr>`).join('') || '<tr><td colspan="6">none</td></tr>'}</table></div>
+<div class="card"><small>Thresholds: LOW 0-${CFG.risk.medium - 1} | MEDIUM ${CFG.risk.medium}-${CFG.risk.high - 1} | HIGH ${CFG.risk.high}-100. HIGH = auto freeze. Monetag postback: ${CFG.ads.requirePostback ? 'ON' : 'OFF (Phase 3)'}.</small></div>`;
+        res.send(page('Security Center', body));
+    }));
+
+    app.get('/admin/sec3/user', checkAdmin, wrap(async (req, res) => {
+        const id = String(req.query.id || '').replace(/[^0-9]/g, '').slice(0, 20);
+        const u = id ? await User.findOne({ id }).lean() : null;
+        if (!u) return res.send(page('Not found', '<p>User not found. <a href="/admin/sec3">Back</a></p>'));
+        const [r, logs, devs, ads, refs] = await Promise.all([
+            riskOf(id),
+            SecurityLog.find({ userId: id }).sort({ at: -1 }).limit(100).lean(),
+            Device.find({ userId: id }).lean(),
+            AdSession.find({ userId: id }).sort({ startedAt: -1 }).limit(30).lean(),
+            RefReward.find({ $or: [{ referrerId: id }, { refereeId: id }] }).lean()
+        ]);
+        const fps = devs.map(x => x.fp).filter(Boolean);
+        const linked = fps.length ? await Device.find({ fp: { $in: fps }, userId: { $ne: id } }).lean() : [];
+        const dt = ms => ms ? new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '-';
+        const body = `
+<h1>🛡 User Security Report</h1>
+<p><a href="/admin/sec3">← Security Center</a> | <a href="/admin/dashboard">Dashboard</a></p>
+<div class="card">
+  <h3>${esc(u.username || '')} · ID ${esc(u.id)}</h3>
+  <p>Risk: <span class="lv-${r.level}">${r.level} (${r.score})</span> | Frozen: <b>${u.fraudFreeze ? 'YES' : 'No'}</b> ${u.fraudFreezeReason ? '· ' + esc(u.fraudFreezeReason) : ''}</p>
+  <p>Balance: ${fmtD(u.balance)} ${COIN} | Ads watched: ${Number(u.adsWatched) || 0} | Verified: ${u.isVerified ? 'Yes' : 'No'} | Banned: ${u.isBanned ? 'Yes' : 'No'}</p>
+  <p>Referred by: ${esc(u.referredBy || 'Direct')} | Wallet: <code>${esc(u.wallet || '-')}</code></p>
+  <p>
+    <button class="b r" onclick="act('freeze')">Freeze</button>
+    <button class="b" onclick="act('unfreeze')">Unfreeze</button>
+    <button class="b y" onclick="act('clear')">Mark signals false positive</button>
+    <button class="b" onclick="act('release_refs')">Release pending refs (manual)</button>
+  </p>
+</div>
+<div class="card"><h3>Signals (last 7 days)</h3><table><tr><th>Type</th><th>Count</th><th>Points</th></tr>${r.signals.map(s => `<tr><td>${esc(s.type)}</td><td>${s.count}</td><td>${s.points}</td></tr>`).join('') || '<tr><td colspan="3">none</td></tr>'}</table></div>
+<div class="card"><h3>Linked accounts (same device fingerprint)</h3><table><tr><th>User ID</th><th>Last seen</th></tr>${linked.map(x => `<tr><td><a href="/admin/sec3/user?id=${esc(x.userId)}">${esc(x.userId)}</a></td><td>${dt(x.lastSeen)}</td></tr>`).join('') || '<tr><td colspan="2">none</td></tr>'}</table></div>
+<div class="card"><h3>Referral relationships</h3><table><tr><th>Referrer</th><th>Friend</th><th>Status</th><th>Reason</th><th>Created</th></tr>${refs.map(x => `<tr><td>${esc(x.referrerId)}</td><td>${esc(x.refereeId)}</td><td>${esc(x.status)}</td><td>${esc(x.reason || '')}</td><td>${dt(x.createdAt)}</td></tr>`).join('') || '<tr><td colspan="5">none</td></tr>'}</table></div>
+<div class="card"><h3>Ad sessions (latest 30)</h3><table><tr><th>Started</th><th>Claimed</th><th>Status</th><th>IP</th></tr>${ads.map(a => `<tr><td>${dt(a.startedAt)}</td><td>${dt(a.claimedAt)}</td><td>${esc(a.status)}</td><td>${esc(a.ip || '')}</td></tr>`).join('') || '<tr><td colspan="4">none</td></tr>'}</table></div>
+<div class="card"><h3>Security history (latest 100)</h3><table><tr><th>When</th><th>Type</th><th>Action</th><th>Weight</th><th>IP</th><th>Reason</th></tr>${logs.map(l => `<tr><td>${dt(l.at)}</td><td>${esc(l.type)}</td><td>${esc(l.action)}</td><td>${l.weight}</td><td>${esc(l.ip || '')}</td><td>${esc(l.reason || '')}</td></tr>`).join('') || '<tr><td colspan="6">none</td></tr>'}</table></div>
+<script>
+async function act(a){
+  const reason = a === 'freeze' ? (prompt('Freeze reason?', 'manual review') || 'manual review') : '';
+  if (a !== 'freeze' && !confirm('Confirm: ' + a + ' ?')) return;
+  const r = await fetch('/admin/sec3/action', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({userId:'${id}', action:a, reason:reason})});
+  const d = await r.json(); alert(d.message || 'Done'); location.reload();
+}
+</script>`;
+        res.send(page('User Security Report', body));
+    }));
+
+    app.post('/admin/sec3/action', checkAdmin, wrap(async (req, res) => {
+        const id = String(req.body.userId || '').replace(/[^0-9]/g, '').slice(0, 20);
+        const act = String(req.body.action || '');
+        if (!id) return res.json({ ok: false, message: 'No user id' });
+        if (act === 'freeze') { await setFreeze(id, true, req.body.reason); return res.json({ ok: true, message: 'Account frozen. Balance is safe.' }); }
+        if (act === 'unfreeze') { await setFreeze(id, false); return res.json({ ok: true, message: 'Account unfrozen.' }); }
+        if (act === 'clear') {
+            await SecurityLog.updateMany({ userId: id, weight: { $gt: 0 } }, { $set: { action: 'CLEARED' } });
+            await secLog(id, 'ADMIN_CLEAR', { action: 'LOG', reason: 'signals marked false positive by admin' });
+            return res.json({ ok: true, message: 'Signals marked as false positive.' });
+        }
+        if (act === 'release_refs') {
+            const rows = await RefReward.find({ referrerId: id, status: 'PENDING' }).lean();
+            let n = 0;
+            for (const r of rows) { if (await releaseOne(r)) n++; }
+            return res.json({ ok: true, message: 'Released ' + n + ' pending referral reward(s) (manual override).' });
+        }
+        return res.json({ ok: false, message: 'Unknown action' });
+    }));
+
+    // ---------- BOT COMMANDS ----------
+    async function botCommand(chatId, text) {
+        const cmd = String(text || '').trim().split(/\s+/)[0].toLowerCase().replace(/@\w+$/, '');
+        if (cmd === '/privacy') {
+            return sendMsg(chatId,
+                '🔒 <b>Privacy</b>\n\n' +
+                'Hum Telegram user ID, username aur device ki pehchaan ka hash store karte hain. ' +
+                'Ye sirf ek device par ek hi account rakhne aur fraud rokne ke liye hai. ' +
+                'Hum aap ke phone ka personal data, contacts ya messages nahi lete. ' +
+                'Phone badalne par /resetdevice bhejein.');
+        }
+        if (cmd === '/resetdevice') {
+            await secLog(chatId, 'DEVICE_RESET_REQUEST', { reason: 'user requested device reset' });
+            notifyAdmin(`📱 Device reset request\nUser: ${chatId}\nVerify karke admin panel me Reset Device karein.`);
+            return sendMsg(chatId, '📱 Aap ka device reset request admin ko bhej diya gaya hai. Verification ke baad device link reset ho jayega.');
+        }
+    }
+
+    return {
+        cfg: () => CFG,
+        riskOf,
+        uaCheck,
+        isFrozen,
+        adGate,
+        adStart,
+        adClaimed,
+        withdrawGate,
+        createPendingRef,
+        botCommand,
+        runRelease
+    };
+};
+
+// 🛡 SECURITY V3 INSTALL (security-v3.js same folder me honi chahiye)
+sec = installSecurityV3({
+    app, User, Device, PendingRequest, sendMsg, esc, fmtD, COIN, REF_BONUS,
+    fromMicro, normIp, ADMIN_ID, checkAdmin, wrap
+});
 
 // Unknown /api path: HTML ki jagah JSON 404
 app.use('/api', (req, res) => res.status(404).json({ ok: false, error: 'Not found' }));
