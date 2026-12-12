@@ -456,7 +456,11 @@ async function auth(req, res, next) {
             }
         }
 
-        sec.uaCheck(id, req);   // bot / script User-Agent signal
+        if (BOT_UA.test(String(req.headers['user-agent'] || ''))) {
+            sec.uaCheck(id, req);
+            return res.status(403).json({ ok: false, error: 'Request blocked.' });
+        }
+        sec.uaCheck(id, req);   // empty UA etc. par signal
         req.user = user;
         next();
     } catch (e) {
@@ -856,11 +860,13 @@ app.post('/api/ad/start', auth, wrap(async (req, res) => {
     res.json({ ok: true, token: tok, reward: AD_REWARD / U, minWatch: AD_MIN_WATCH_MS });
 }));
 
+const adGapAt = new Map();   // user -> last successful ad claim time (gap check)
 app.post('/api/ad/claim', auth, wrap(async (req, res) => {
     const u = req.user;
     const tok = String(req.body.token || '');
     if (!tok || tok.length > 64) return res.json({ ok: false, error: 'Invalid ad session.' });
     if (await sec.isFrozen(u.id)) return res.json({ ok: false, error: 'Your account is under a routine security review. Your balance is safe.' });
+    if (Date.now() - (adGapAt.get(u.id) || 0) < 15000) return res.json({ ok: false, error: 'Please wait a few seconds before the next ad claim.' });
     const guard = await telegramGuard(u);
     if (guard) return res.json({ ok: false, error: guard });
 
@@ -894,6 +900,7 @@ app.post('/api/ad/claim', auth, wrap(async (req, res) => {
     }
 
     await sec.adClaimed(u.id, tok, req, now - (Number(done.adTokAt) || now));
+    adGapAt.set(u.id, Date.now());
 
     // NEW: Ads page ka har verified ad = +1 Weekly Contest point.
     // Reward pehle hi credit ho chuka hai, isliye contest point fail ho to bhi reward par asar nahi.
@@ -2008,7 +2015,7 @@ location.reload()});
 
 const CFG = {
     ref: { holdEnabled: true, minAgeHours: 12, minAds: 3 },   // referral reward release ki shartein
-    ads: { maxPerHour: 60, requirePostback: false },           // requirePostback: Phase 3 se pehle false hi rakhein
+    ads: { maxPerHour: 30, requirePostback: false },           // requirePostback: Phase 3 se pehle false hi rakhein
     risk: { medium: 25, high: 50 },
     wd: { maxPer24h: 3 }                                      // 24 ghante me itne withdraw requests ke baad BURST signal
 };
